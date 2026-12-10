@@ -56,6 +56,9 @@ export class UserBot extends DurableObject<Env> {
 			if (job.attempts >= MAX_ATTEMPTS) {
 				// Failed twice (or the object restarted twice mid-job): give up, so nothing loops or bills forever.
 				this.store.finishJob(job.updateId, Date.now());
+				// The rest of its album goes with it: one album, one failure notice.
+				const groupId = update.message?.media_group_id;
+				if (groupId) for (const other of this.store.albumJobs(groupId)) this.store.finishJob(other.updateId, Date.now());
 				await this.reportFailure(update);
 				continue;
 			}
