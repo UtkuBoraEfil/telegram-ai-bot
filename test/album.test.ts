@@ -8,6 +8,10 @@ beforeEach(() => {
 	fakes = installFakes();
 });
 
+// Each album really waits 1.5 s, and drain() gives up after 5 s: a longer test timeout lets drain's
+// own "inbox did not drain" error show instead of a generic timeout.
+const SLOW = { timeout: 15_000 };
+
 const botOf = (userId: number) => testEnv.USER_BOT.getByName(String(userId));
 
 /** Two photos of album "g1", queued straight into storage so that no alarm starts before both are in. */
@@ -25,7 +29,7 @@ async function queueAlbum(user: number): Promise<void> {
 	});
 }
 
-it("answers an album once, with all of its photos and its caption", async () => {
+it("answers an album once, with all of its photos and its caption", SLOW, async () => {
 	const user = newUserId();
 	fakes.addFile("a1", new Uint8Array([1]));
 	fakes.addFile("a2", new Uint8Array([2]));
@@ -41,7 +45,7 @@ it("answers an album once, with all of its photos and its caption", async () => 
 	expect(fakes.telegram("sendRichMessage")).toHaveLength(1);
 });
 
-it("gives up on a failing album once, with one failure notice", async () => {
+it("gives up on a failing album once, with one failure notice", SLOW, async () => {
 	const user = newUserId();
 	fakes.addFile("a1", new Uint8Array([1]));
 	fakes.addFile("a2", new Uint8Array([2]));
