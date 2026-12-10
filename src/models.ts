@@ -1,4 +1,4 @@
-import type { Env } from "./env";
+import { isSet, type Env } from "./env";
 
 export type ProviderName = "gemini" | "claude";
 
@@ -41,7 +41,7 @@ export function parseModels(raw: unknown): ModelInfo[] {
 }
 
 export function hasKey(env: KeyEnv, provider: ProviderName): boolean {
-	return provider === "gemini" ? Boolean(env.GEMINI_API_KEY) : Boolean(env.ANTHROPIC_API_KEY);
+	return provider === "gemini" ? isSet(env.GEMINI_API_KEY) : isSet(env.ANTHROPIC_API_KEY);
 }
 
 /** Models whose provider has an API key configured, in catalog order. */
@@ -58,6 +58,11 @@ export function resolveModel(env: KeyEnv, wantedId?: string | null): ModelInfo |
 		models[0] ??
 		null
 	);
+}
+
+/** The model that turns voice messages into text: the first usable Gemini model (Claude cannot hear). */
+export function transcriptionModel(env: KeyEnv): ModelInfo | null {
+	return availableModels(env).find((model) => model.provider === "gemini") ?? null;
 }
 
 /** The model that writes topic titles: TITLE_MODEL if usable, else the first (cheapest) usable model. */
