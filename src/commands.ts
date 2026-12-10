@@ -57,8 +57,9 @@ export async function handleUpdate(bot: BotContext, update: TgUpdate, album: TgM
 	if (!hasContent(message)) return;
 	if (message.text === undefined) {
 		const input = chatInput([message, ...album]);
-		if (typeof input === "number") {
-			await sendText(token, targetOf(message), t(lang, "file_too_big", { mb: input }));
+		if (input !== null && "tooBig" in input) {
+			const key = input.tooBig === "total" ? "files_too_big_total" : "file_too_big";
+			await sendText(token, targetOf(message), t(lang, key, { mb: input.maxMb }));
 		} else if (input === null) {
 			await sendText(token, targetOf(message), t(lang, "unsupported_message"));
 		} else {
@@ -79,18 +80,20 @@ export async function handleUpdate(bot: BotContext, update: TgUpdate, album: TgM
 	await runCommand(bot, message, lang, name, command.args);
 }
 
+type TooBig = { tooBig: "file" | "total"; maxMb: number };
+
 /**
  * What a message without text (and the rest of its album) asks the model: the first caption and
- * every readable file. A number is the size limit in MB that a file, or all of them together,
- * went over; null means nothing in it can be read.
+ * every readable file. `tooBig` says whether one file or all of them together went over the size
+ * limit `maxMb`; null means nothing in it can be read.
  */
-function chatInput(messages: TgMessage[]): ChatInput | number | null {
+function chatInput(messages: TgMessage[]): ChatInput | TooBig | null {
 	const text = messages.map((message) => message.caption ?? "").find((caption) => caption !== "") ?? "";
 	const files: FileRef[] = [];
 	let total = 0;
 	for (const message of messages) {
 		const incoming = incomingOf(message);
-		if (incoming.type === "too_big") return incoming.maxMb;
+		if (incoming.type === "too_big") return { tooBig: "file", maxMb: incoming.maxMb };
 		if (incoming.type === "voice") return { text, files: [], voice: { fileId: incoming.fileId, mime: incoming.mime } };
 		if (incoming.type === "file") {
 			files.push(incoming.file);
@@ -98,7 +101,7 @@ function chatInput(messages: TgMessage[]): ChatInput | number | null {
 			total += incoming.size ?? MAX_BYTES[incoming.file.kind];
 		}
 	}
-	if (total > MAX_TOTAL_BYTES) return mbOf(MAX_TOTAL_BYTES);
+	if (total > MAX_TOTAL_BYTES) return { tooBig: "total", maxMb: mbOf(MAX_TOTAL_BYTES) };
 	return files.length > 0 ? { text, files } : null;
 }
 

@@ -22,6 +22,7 @@ const tr = {
 	unsupported_message:
 		"Bu tür içeriği okuyamıyorum. Yazı, fotoğraf, PDF, metin dosyası ya da sesli mesaj gönderebilirsin.",
 	file_too_big: "Bu dosya çok büyük. Bu tür dosyalarda sınır {mb} MB.",
+	files_too_big_total: "Bu dosyalar birlikte çok büyük. Hepsinin toplamı en fazla {mb} MB olabilir.",
 	file_download_failed: "Dosyayı Telegram'dan alamadım. Lütfen tekrar gönder.",
 	voice_needs_gemini: "Sesli mesajları anlamak için bir Gemini anahtarı gerekiyor. Lütfen yazarak sor.",
 	voice_failed: "Sesli mesajı anlayamadım. Lütfen tekrar dene ya da yazarak sor.",
@@ -105,6 +106,7 @@ const en: Record<keyof typeof tr, string> = {
 	unknown_command: "I don't know that command. Send /help for the list.",
 	unsupported_message: "I can't read this kind of content. You can send text, photos, PDFs, text files or voice messages.",
 	file_too_big: "This file is too big. The limit for this kind of file is {mb} MB.",
+	files_too_big_total: "These files together are too big. The limit for all of them is {mb} MB in all.",
 	file_download_failed: "I couldn't get the file from Telegram. Please send it again.",
 	voice_needs_gemini: "Understanding voice messages needs a Gemini key. Please type your question.",
 	voice_failed: "I couldn't understand the voice message. Please try again or type your question.",

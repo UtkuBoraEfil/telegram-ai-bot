@@ -170,8 +170,8 @@ export const FILES_RECENT_MESSAGES = 10;
 /**
  * Turns stored messages into what the model gets: the files of the newest message, and of the last
  * FILES_RECENT_MESSAGES messages up to FILES_KEPT files in all, are downloaded again; the rest are
- * mentioned by name. A file of the newest message that cannot be downloaded throws DownloadError;
- * an older one becomes a note.
+ * mentioned by name. A file of the newest message that cannot be downloaded throws DownloadError
+ * (reason "total too big" when its files together go over MAX_TOTAL_BYTES); an older one becomes a note.
  */
 export async function loadFiles(token: string, stored: StoredMessage[]): Promise<ChatMessage[]> {
 	const result: ChatMessage[] = stored.map((message) => ({ role: message.role, text: message.text }));
@@ -195,7 +195,7 @@ export async function loadFiles(token: string, stored: StoredMessage[]): Promise
 			try {
 				const data = await downloadFile(token, file.fileId, MAX_BYTES[file.kind]);
 				if (bytes + data.byteLength > MAX_TOTAL_BYTES) {
-					if (isNewest) throw new DownloadError("too big");
+					if (isNewest) throw new DownloadError("total too big");
 					notes.push(`[Earlier file "${file.name}" is no longer attached.]`);
 					continue;
 				}

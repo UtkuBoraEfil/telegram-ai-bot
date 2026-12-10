@@ -1,4 +1,4 @@
-import { DownloadError, downloadFile, loadFiles, MAX_BYTES, type FileRef } from "./attachments";
+import { DownloadError, downloadFile, loadFiles, MAX_BYTES, MAX_TOTAL_BYTES, mbOf, type FileRef } from "./attachments";
 import { intSetting, webSearchOn, type Env } from "./env";
 import { t, type Lang } from "./i18n";
 import { resolveModel, titleModel, transcriptionModel } from "./models";
@@ -171,7 +171,12 @@ export async function handleChat(bot: BotContext, message: TgMessage, lang: Lang
 	} catch (error) {
 		if (error instanceof DownloadError) {
 			console.log(JSON.stringify({ event: "download_failed", reason: error.reason }));
-			await sendText(token, target, t(lang, "file_download_failed"));
+			// Sending the same files again cannot help when together they are over the limit.
+			const notice =
+				error.reason === "total too big"
+					? t(lang, "files_too_big_total", { mb: mbOf(MAX_TOTAL_BYTES) })
+					: t(lang, "file_download_failed");
+			await sendText(token, target, notice);
 			return;
 		}
 		if (!(error instanceof ProviderError)) throw error;
