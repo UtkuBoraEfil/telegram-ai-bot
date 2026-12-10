@@ -46,7 +46,7 @@ it("answers a question with the first available model and stores the turn", asyn
 		generation_config: { thinking_level: "low" },
 		input: [{ type: "user_input", content: "Merhaba" }],
 	});
-	expect(fakes.telegramMethods()).toEqual(["sendChatAction", "sendRichMessage"]);
+	expect(fakes.telegramMethods()).toEqual(["sendChatAction", "sendMessageDraft", "sendRichMessage"]);
 	expect(fakes.telegram("sendRichMessage")[0]).toEqual({ chat_id: user, rich_message: { markdown: "Merhaba Deniz!" } });
 
 	await inBot(user, async (bot) => {
