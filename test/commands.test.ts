@@ -41,10 +41,12 @@ it("answers unknown commands and non-text messages without calling a model", asy
 	const user = newUserId();
 	await send(user, "/nedir");
 	expect(lastText()).toBe(t("tr", "unknown_command"));
-	await send(user, undefined, { lang: "en", extra: { photo: [{ file_id: "p", width: 1, height: 1 }] } });
+	await send(user, undefined, { lang: "en", extra: { sticker: { file_id: "s" } } });
 	expect(lastText()).toBe(t("en", "unsupported_message"));
-	await send(user, undefined, { extra: { voice: { file_id: "v", duration: 2 } } });
+	await send(user, undefined, { extra: { document: { file_id: "x", file_name: "tablo.xlsx" } } });
 	expect(lastText()).toBe(t("tr", "unsupported_message"));
+	await send(user, undefined, { extra: { document: { file_id: "b", file_name: "kitap.pdf", file_size: 50_000_000 } } });
+	expect(lastText()).toBe(t("tr", "file_too_big", { mb: 10 }));
 	expect(fakes.gemini()).toEqual([]);
 });
 
