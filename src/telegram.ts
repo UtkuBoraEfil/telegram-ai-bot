@@ -158,6 +158,7 @@ export async function sendAnswer(token: string, target: Target, markdown: string
 			});
 		} catch (error) {
 			if (!(error instanceof TelegramError)) throw error;
+			console.log(JSON.stringify({ event: "rich_failed", description: error.description }));
 			await sendText(token, target, part);
 		}
 	}
