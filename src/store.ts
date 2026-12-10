@@ -105,8 +105,11 @@ export class UserStore {
 	albumJobs(mediaGroupId: string): Job[] {
 		return this.sql
 			.exec<{ update_id: number; payload: string; attempts: number }>(
+				// Finished rows have an empty payload, which is not JSON: the CASE keeps json_extract
+				// away from them whatever order SQLite checks the conditions in.
 				`SELECT update_id, payload, attempts FROM inbox
-				 WHERE done_at IS NULL AND json_extract(payload, '$.message.media_group_id') = ?
+				 WHERE done_at IS NULL
+				 AND json_extract(CASE WHEN done_at IS NULL THEN payload END, '$.message.media_group_id') = ?
 				 ORDER BY update_id`,
 				mediaGroupId,
 			)

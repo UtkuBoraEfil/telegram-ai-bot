@@ -135,3 +135,17 @@ it("counts usage per day", async () => {
 		expect(store.usageOn("2026-12-11")).toBe(1);
 	});
 });
+
+it("finds the unfinished updates of an album even when finished ones have no content left", async () => {
+	const update = (id: number, group?: string) => JSON.stringify({ update_id: id, message: { message_id: id, media_group_id: group } });
+	await withStore((store) => {
+		store.enqueue(1, update(1, "g"), 1);
+		store.enqueue(2, update(2, "g"), 1);
+		store.enqueue(3, update(3, "g"), 1);
+		store.enqueue(4, update(4, "other"), 1);
+		store.enqueue(5, update(5), 1);
+		// A finished row keeps an empty payload, which is not valid JSON.
+		store.finishJob(1, 2);
+		expect(store.albumJobs("g").map((job) => job.updateId)).toEqual([2, 3]);
+	});
+});
