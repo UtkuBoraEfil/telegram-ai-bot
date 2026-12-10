@@ -2,6 +2,7 @@ import { beforeEach, expect, it } from "vitest";
 import {
 	callTelegram,
 	displayName,
+	safeDescription,
 	secretMatches,
 	sendAnswer,
 	sendText,
@@ -84,6 +85,14 @@ it("derives a stable 64-character hex webhook secret from the token", async () =
 	expect(secret).toMatch(/^[0-9a-f]{64}$/);
 	expect(await webhookSecret(TOKEN)).toBe(secret);
 	expect(await webhookSecret("other")).not.toBe(secret);
+});
+
+it("keeps message content out of logged Telegram errors", () => {
+	expect(safeDescription("Bad Request: can't parse entities: unclosed tag at byte offset 12")).toBe(
+		"Bad Request: can",
+	);
+	expect(safeDescription('Bad Request: text "gizli mesaj" is too long')).toBe("Bad Request: text ");
+	expect(safeDescription("x".repeat(300))).toHaveLength(120);
 });
 
 it("compares secrets", async () => {
