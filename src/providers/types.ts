@@ -1,6 +1,49 @@
+/** A downloaded file that goes to the model with a user message. */
+export interface Attachment {
+	kind: "image" | "pdf" | "text";
+	/** "image/jpeg", "image/png", "image/webp", "application/pdf" or "text/plain". */
+	mime: string;
+	/** The file name the user sent, or "photo.jpg". */
+	name: string;
+	/** The file's bytes; UTF-8 for text files. */
+	data: Uint8Array;
+}
+
 export interface ChatMessage {
 	role: "user" | "assistant";
 	text: string;
+	/** Files sent with a user message. */
+	attachments?: Attachment[];
+}
+
+/** A web page the answer drew on. */
+export interface Source {
+	title: string;
+	url: string;
+}
+
+/** Base64 of some bytes, with the runtime's native encoder (cheap on CPU even for large files). */
+export function base64(bytes: Uint8Array): string {
+	return (bytes as Uint8Array & { toBase64(): string }).toBase64();
+}
+
+/** The text of a text file, cut to `maxChars`. */
+export function fileText(attachment: Attachment, maxChars: number): string {
+	const text = new TextDecoder().decode(attachment.data);
+	return text.length > maxChars ? `${text.slice(0, maxChars)}\n[…cut]` : text;
+}
+
+/** Keeps the first occurrence of each URL, up to `limit` sources. */
+export function uniqueSources(sources: Source[], limit = 5): Source[] {
+	const seen = new Set<string>();
+	const unique: Source[] = [];
+	for (const source of sources) {
+		if (!source.url || seen.has(source.url)) continue;
+		seen.add(source.url);
+		unique.push({ title: source.title || source.url, url: source.url });
+		if (unique.length === limit) break;
+	}
+	return unique;
 }
 
 export type Effort = "low" | "medium" | "high";
@@ -18,15 +61,21 @@ export interface GenerateRequest {
 	effort: Effort;
 	/** Claude only: retry a declined request on the API's default fallback model. */
 	refusalFallback?: boolean;
+	/** Let the model search the internet. */
+	webSearch?: boolean;
 }
 
 export interface GenerateResult {
 	text: string;
+	/** Web pages the answer drew on; empty when there was no search. */
+	sources: Source[];
 	usage: { inputTokens: number; outputTokens: number };
 }
 
 export interface Provider {
 	generate(request: GenerateRequest): Promise<GenerateResult>;
+	/** Turns a voice message into text. Only Gemini can. */
+	transcribe?(model: string, audio: { mime: string; data: Uint8Array }): Promise<string>;
 }
 
 export type ProviderErrorKind =

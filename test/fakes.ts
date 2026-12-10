@@ -1,3 +1,4 @@
+import { forgetSearchUnavailable } from "../src/providers/gemini";
 import { env } from "cloudflare:workers";
 import { vi } from "vitest";
 import type { Env } from "../src/env";
@@ -85,6 +86,7 @@ export function claudeError(status: number, type: string): Reply {
 
 /** Replaces global fetch with fakes. Call it in beforeEach; no real network request can leave a test. */
 export function installFakes(): Fakes {
+	forgetSearchUnavailable();
 	const calls: Call[] = [];
 	const failing = new Set<string>();
 	const geminiQueue: Reply[] = [];
