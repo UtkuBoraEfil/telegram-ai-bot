@@ -78,6 +78,14 @@ export class TelegramError extends Error {
 	}
 }
 
+/**
+ * A Telegram error description that is safe to log: cut before the first quote, where Telegram
+ * may echo part of the sent text, and limited to 120 characters.
+ */
+export function safeDescription(description: string): string {
+	return (description.split(/["'“”‘’`]/)[0] ?? "").slice(0, 120);
+}
+
 export async function callTelegram<T = unknown>(
 	token: string,
 	method: string,
@@ -158,7 +166,7 @@ export async function sendAnswer(token: string, target: Target, markdown: string
 			});
 		} catch (error) {
 			if (!(error instanceof TelegramError)) throw error;
-			console.log(JSON.stringify({ event: "rich_failed", description: error.description }));
+			console.log(JSON.stringify({ event: "rich_failed", description: safeDescription(error.description) }));
 			await sendText(token, target, part);
 		}
 	}
@@ -173,7 +181,7 @@ export async function sendTyping(token: string, target: Target): Promise<void> {
 		console.log(
 			JSON.stringify({
 				event: "typing_failed",
-				description: error instanceof TelegramError ? error.description : "network error",
+				description: error instanceof TelegramError ? safeDescription(error.description) : "network error",
 			}),
 		);
 	}
