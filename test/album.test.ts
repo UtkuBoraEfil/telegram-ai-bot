@@ -1,0 +1,36 @@
+import { runInDurableObject } from "cloudflare:test";
+import { beforeEach, expect, it } from "vitest";
+import { drain, installFakes, newUserId, testEnv, textUpdate, type Fakes } from "./helpers";
+
+let fakes: Fakes;
+beforeEach(() => {
+	fakes = installFakes();
+});
+
+const botOf = (userId: number) => testEnv.USER_BOT.getByName(String(userId));
+
+it("answers an album once, with all of its photos and its caption", async () => {
+	const user = newUserId();
+	fakes.addFile("a1", new Uint8Array([1]));
+	fakes.addFile("a2", new Uint8Array([2]));
+	const album = (fileId: string, updateId: number, caption?: string) =>
+		textUpdate(user, undefined, {
+			updateId,
+			extra: { media_group_id: "g1", photo: [{ file_id: fileId, width: 1, height: 1 }], ...(caption ? { caption } : {}) },
+		});
+	await runInDurableObject(botOf(user), async (_instance, state) => {
+		for (const update of [album("a1", 7001, "Hangisi daha güzel?"), album("a2", 7002)]) {
+			state.storage.sql.exec("INSERT INTO inbox (update_id, payload, received_at) VALUES (?, ?, 0)", update.update_id, JSON.stringify(update));
+		}
+		await state.storage.setAlarm(Date.now());
+	});
+	await drain(user);
+
+	expect(fakes.gemini()).toHaveLength(1);
+	expect(fakes.gemini()[0].input[0].content).toEqual([
+		{ type: "image", data: "AQ==", mime_type: "image/jpeg" },
+		{ type: "image", data: "Ag==", mime_type: "image/jpeg" },
+		{ type: "text", text: "Hangisi daha güzel?" },
+	]);
+	expect(fakes.telegram("sendRichMessage")).toHaveLength(1);
+});

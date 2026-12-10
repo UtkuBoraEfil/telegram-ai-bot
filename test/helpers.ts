@@ -87,10 +87,13 @@ export async function inBot<T>(
 	);
 }
 
-/** Runs this user's alarm until nothing in their inbox is waiting. */
+/**
+ * Runs this user's alarm until nothing in their inbox is waiting. Gives up after 5 seconds: an alarm
+ * that fired on its own may still be busy (an album waits 1.5 s for its other photos).
+ */
 export async function drain(userId: number): Promise<void> {
 	const stub = testEnv.USER_BOT.getByName(String(userId));
-	for (let round = 0; round < 50; round++) {
+	for (const deadline = Date.now() + 5000; Date.now() < deadline; ) {
 		await runDurableObjectAlarm(stub);
 		const waiting = await runInDurableObject(
 			stub,

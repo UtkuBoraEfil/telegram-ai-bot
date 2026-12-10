@@ -101,6 +101,19 @@ export class UserStore {
 		this.sql.exec("UPDATE inbox SET done_at = ?, payload = '' WHERE update_id = ?", now, updateId);
 	}
 
+	/** The unfinished updates of one album (photos or files sent together), lowest update_id first. */
+	albumJobs(mediaGroupId: string): Job[] {
+		return this.sql
+			.exec<{ update_id: number; payload: string; attempts: number }>(
+				`SELECT update_id, payload, attempts FROM inbox
+				 WHERE done_at IS NULL AND json_extract(payload, '$.message.media_group_id') = ?
+				 ORDER BY update_id`,
+				mediaGroupId,
+			)
+			.toArray()
+			.map((row) => ({ updateId: row.update_id, payload: row.payload, attempts: row.attempts }));
+	}
+
 	/** Forgets finished updates older than `cutoff`. */
 	purgeFinishedJobs(cutoff: number): void {
 		this.sql.exec("DELETE FROM inbox WHERE done_at IS NOT NULL AND done_at < ?", cutoff);
