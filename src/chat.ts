@@ -85,13 +85,14 @@ export function systemPrompt(now: number, instruction: string | null): string {
 	return parts.join("\n\n");
 }
 
-/** Keeps "typing…" and the "Thinking…" draft on screen while `work` runs. */
-async function withTyping<T>(token: string, target: Target, work: () => Promise<T>): Promise<T> {
+/** Keeps "typing…" and a "Thinking…" draft on screen while `work` runs. */
+async function withTyping<T>(token: string, target: Target, lang: Lang, work: () => Promise<T>): Promise<T> {
+	const text = t(lang, "thinking");
 	// Any non-zero id works; the same id within one answer lets Telegram update the draft in place.
 	const draftId = (Date.now() % 2_000_000_000) + 1;
-	await Promise.all([sendTyping(token, target), sendThinking(token, target, draftId)]);
+	await Promise.all([sendTyping(token, target), sendThinking(token, target, draftId, text)]);
 	const typing = setInterval(() => void sendTyping(token, target), TYPING_INTERVAL_MS);
-	const thinking = setInterval(() => void sendThinking(token, target, draftId), THINKING_INTERVAL_MS);
+	const thinking = setInterval(() => void sendThinking(token, target, draftId, text), THINKING_INTERVAL_MS);
 	try {
 		return await work();
 	} finally {
@@ -157,7 +158,7 @@ export async function handleChat(bot: BotContext, message: TgMessage, lang: Lang
 
 	let result: GenerateResult;
 	try {
-		result = await withTyping(token, target, async () => {
+		result = await withTyping(token, target, lang, async () => {
 			const messages: ChatMessage[] = await loadFiles(token, stored);
 			return generateWithRetry(bot, providerFor(env, model.provider), {
 				model: model.id,
@@ -222,7 +223,7 @@ async function transcribe(
 	}
 	const provider = providerFor(bot.env, "gemini");
 	try {
-		const transcript = await withTyping(token, target, async () => {
+		const transcript = await withTyping(token, target, lang, async () => {
 			const data = await downloadFile(token, voice.fileId, MAX_BYTES.voice);
 			if (!provider.transcribe) throw new ProviderError("unknown", "no transcription");
 			return provider.transcribe(model.id, { mime: voice.mime, data });

@@ -220,9 +220,9 @@ export async function sendTyping(token: string, target: Target): Promise<void> {
  * Shows Telegram's own "Thinking…" placeholder in the chat: a message draft with empty text. A draft
  * disappears after 30 seconds unless refreshed, and the real answer replaces it. Cosmetic, never fatal.
  */
-export async function sendThinking(token: string, target: Target, draftId: number): Promise<void> {
+export async function sendThinking(token: string, target: Target, draftId: number, text: string): Promise<void> {
 	try {
-		await callTelegram(token, "sendMessageDraft", { ...address(target), draft_id: draftId, text: "" });
+		await callTelegram(token, "sendMessageDraft", { ...address(target), draft_id: draftId, text });
 	} catch (error) {
 		console.log(
 			JSON.stringify({

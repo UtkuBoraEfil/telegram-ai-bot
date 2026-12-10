@@ -21,6 +21,7 @@ const tr = {
 	unknown_command: "Bu komutu tanımıyorum. Komutlar için /yardim yaz.",
 	unsupported_message:
 		"Bu tür içeriği okuyamıyorum. Yazı, fotoğraf, PDF, metin dosyası ya da sesli mesaj gönderebilirsin.",
+	thinking: "Düşünüyor…",
 	file_too_big: "Bu dosya çok büyük. Bu tür dosyalarda sınır {mb} MB.",
 	files_too_big_total: "Bu dosyalar birlikte çok büyük. Hepsinin toplamı en fazla {mb} MB olabilir.",
 	file_download_failed: "Dosyayı Telegram'dan alamadım. Lütfen tekrar gönder.",
@@ -105,6 +106,7 @@ const en: Record<keyof typeof tr, string> = {
 	].join("\n"),
 	unknown_command: "I don't know that command. Send /help for the list.",
 	unsupported_message: "I can't read this kind of content. You can send text, photos, PDFs, text files or voice messages.",
+	thinking: "Thinking…",
 	file_too_big: "This file is too big. The limit for this kind of file is {mb} MB.",
 	files_too_big_total: "These files together are too big. The limit for all of them is {mb} MB in all.",
 	file_download_failed: "I couldn't get the file from Telegram. Please send it again.",
