@@ -11,7 +11,16 @@ import {
 	type Provider,
 } from "./providers/types";
 import type { UserStore } from "./store";
-import { callTelegram, sendAnswer, sendText, sendTyping, targetOf, type Target, type TgMessage } from "./telegram";
+import {
+	callTelegram,
+	sendAnswer,
+	sendText,
+	sendThinking,
+	sendTyping,
+	targetOf,
+	type Target,
+	type TgMessage,
+} from "./telegram";
 
 /** Everything a handler needs. `sleep` and `now` are injected so tests control time. */
 export interface BotContext {
@@ -23,6 +32,8 @@ export interface BotContext {
 
 const RETRY_DELAYS_MS = [2000, 6000];
 const TYPING_INTERVAL_MS = 4000;
+/** A draft lasts 30 seconds; refreshing it every 20 keeps "Thinking…" on screen during long answers. */
+const THINKING_INTERVAL_MS = 20000;
 const TITLE_MAX_LENGTH = 60;
 
 /** "2026-12-10" for a time in milliseconds, in UTC. */
@@ -40,13 +51,18 @@ export function systemPrompt(now: number, instruction: string | null): string {
 	return parts.join("\n\n");
 }
 
+/** Keeps "typing…" and the "Thinking…" draft on screen while `work` runs. */
 async function withTyping<T>(token: string, target: Target, work: () => Promise<T>): Promise<T> {
-	await sendTyping(token, target);
-	const timer = setInterval(() => void sendTyping(token, target), TYPING_INTERVAL_MS);
+	// Any non-zero id works; the same id within one answer lets Telegram update the draft in place.
+	const draftId = (Date.now() % 2_000_000_000) + 1;
+	await Promise.all([sendTyping(token, target), sendThinking(token, target, draftId)]);
+	const typing = setInterval(() => void sendTyping(token, target), TYPING_INTERVAL_MS);
+	const thinking = setInterval(() => void sendThinking(token, target, draftId), THINKING_INTERVAL_MS);
 	try {
 		return await work();
 	} finally {
-		clearInterval(timer);
+		clearInterval(typing);
+		clearInterval(thinking);
 	}
 }
 
