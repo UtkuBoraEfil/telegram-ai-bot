@@ -94,6 +94,14 @@ Your chats and permissions are kept. If the summary says "You already have …",
 
 If a change you made to `wrangler.jsonc` clashes with the new version, the update stops and says why. Undo your change, run the update again, then make your change again.
 
+If the update stops because the new version changes the update workflow itself, update by hand on your computer:
+
+1. Clone your GitHub copy, then run `git remote add upstream https://github.com/UtkuBoraEfil/telegram-ai-bot.git` and `git fetch upstream --tags`.
+2. Run `git merge v1.2.3`, with the newest version from the original repository's tags in place of `v1.2.3`.
+3. Run `git push origin main`. Cloudflare deploys the new version within a few minutes.
+
+If the update says your copy does not share history with the original, set the bot up again with the **Deploy to Cloudflare** button and copy your settings in `wrangler.jsonc` over from the old copy.
+
 ## Troubleshooting
 
 - **Replies look empty or broken:** Update Telegram.
