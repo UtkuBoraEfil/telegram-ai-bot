@@ -25,7 +25,7 @@ beforeEach(() => {
 async function ask(userId: number, text: string, threadId = 0, env: Partial<Env> = {}, lang: "tr" | "en" = "tr") {
 	const message = textUpdate(userId, text, { threadId }).message;
 	if (!message) throw new Error("no message");
-	await inBot(userId, (bot) => handleChat(bot, message, lang), env);
+	await inBot(userId, (bot) => handleChat(bot, message, lang, { text, files: [] }), env);
 }
 
 it("builds the system prompt from the date and the personal instruction", () => {
