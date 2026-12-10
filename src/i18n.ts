@@ -108,7 +108,7 @@ const en: Record<keyof typeof tr, string> = {
 	unsupported_message: "I can't read this kind of content. You can send text, photos, PDFs, text files or voice messages.",
 	thinking: "Thinking…",
 	file_too_big: "This file is too big. The limit for this kind of file is {mb} MB.",
-	files_too_big_total: "These files together are too big. The limit for all of them is {mb} MB in all.",
+	files_too_big_total: "These files together are too big. Together they can be at most {mb} MB.",
 	file_download_failed: "I couldn't get the file from Telegram. Please send it again.",
 	voice_needs_gemini: "Understanding voice messages needs a Gemini key. Please type your question.",
 	voice_failed: "I couldn't understand the voice message. Please try again or type your question.",

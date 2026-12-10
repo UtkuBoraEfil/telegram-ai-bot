@@ -10,7 +10,7 @@ Telegram'dan Gemini ve Claude ile sohbet etmeni sağlayan küçük bir bot. Kend
 
 - **Sohbet:** Bota yazarsın, seçtiğin model cevap verir. Her konu (topic) ayrı bir sohbettir ve kendi geçmişini hatırlar.
 - **Model seçimi:** `/model` ile her sohbetin modelini seçersin (Gemini ya da Claude).
-- **Dosyalar:** Fotoğraf (en fazla 5 MB), PDF (en fazla 10 MB; Claude en fazla 100 sayfa okur) ve metin dosyası (`.txt`, `.csv`, `.md`, kod dosyaları; en fazla 1 MB) gönderebilirsin. Birlikte gönderdiğin fotoğrafları tek seferde okur. Sohbetin son 3 dosyasını, sonraki 10 mesaj boyunca hatırlar.
+- **Dosyalar:** Fotoğraf (en fazla 5 MB), PDF (en fazla 10 MB) ve metin dosyası (`.txt`, `.csv`, `.md`, kod dosyaları; en fazla 1 MB) gönderebilirsin. Birlikte gönderdiğin fotoğrafları tek seferde okur. Sohbetin son 3 dosyasını, sonraki 10 mesaj boyunca hatırlar.
 - **Sesli mesaj:** Sesli mesajı yazıya çevirir, ne anladığını gösterir ve cevaplar. Bunun için Gemini anahtarı gerekir.
 - **İnternet araması:** Model gerektiğinde internette arar ve cevabın altına kaynakları yazar. Claude'da çalışır; Gemini'de ücretsiz anahtarlar aramaya izin vermeyebilir, o zaman bot aramadan cevap verir.
 - **Kalıcı talimat:** `/talimat` ile her cevapta geçerli olacak bir talimat yazarsın (örneğin "kısa cevap ver").
@@ -55,7 +55,7 @@ Her kişinin sohbetleri ayrı tutulur. Hepsi senin anahtarlarını kullanır, ya
 - **Claude:** [Claude Console](https://platform.claude.com/settings/limits)'da aylık harcama sınırı koy. Yüklediğin kredi bitince istekler durur.
 - **Gemini:** Ücretsiz katmanda para harcanmaz. Faturalandırmayı açtıysan [AI Studio Spend](https://aistudio.google.com/spend) sayfasında aylık sınır koy; sınır birkaç dakika gecikmeyle devreye girer.
 - **İnternet araması** her aramada ek ücret ve ek okuma maliyeti getirir. İstemiyorsan `WEB_SEARCH` ayarını `off` yap.
-- **Dosyalar** o sohbetteki sonraki 10 soruyla birlikte modele yeniden gönderilir; uzun bir PDF her soruyu pahalılaştırır. Dosyayla işin bitince yeni konu aç ya da `/sil` yaz.
+- **Dosyalar** o sohbetteki sonraki 10 soruyla birlikte modele yeniden gönderilir; uzun bir PDF her soruyu pahalılaştırır. Claude'da her PDF sayfası yaklaşık 1.500 token tutar: 150 sayfalık bir PDF tek başına 250.000 token eder ve sonraki 10 soruda yeniden sayılır. Dosyayla işin bitince yeni konu aç ya da `/sil` yaz.
 
 ## Gizlilik
 
@@ -97,7 +97,7 @@ Sohbetlerin ve izinler silinmez. Özet "You already have …" diyorsa zaten en y
 Güncelleme, yeni sürüm güncelleme iş akışının kendisini değiştirdiği için durursa güncellemeyi bilgisayarından elle yap:
 
 1. GitHub'daki kopyanı bilgisayarına klonla, sonra `git remote add upstream https://github.com/UtkuBoraEfil/telegram-ai-bot.git` ve `git fetch upstream --tags` komutlarını çalıştır.
-2. `git merge v1.2.3` komutunu çalıştır; `v1.2.3` yerine asıl deponun etiketlerindeki en yeni sürümü yaz.
+2. `git merge --no-edit v1.2.3` komutunu çalıştır; `v1.2.3` yerine asıl deponun etiketlerindeki en yeni sürümü yaz.
 3. `git push origin main` komutunu çalıştır. Cloudflare yeni sürümü birkaç dakika içinde yükler.
 
 Güncelleme kopyanın asıl depoyla ortak geçmişi olmadığını söylerse botu **Deploy to Cloudflare** düğmesiyle yeniden kur ve `wrangler.jsonc` içindeki ayarlarını eski kopyadan yenisine aktar.

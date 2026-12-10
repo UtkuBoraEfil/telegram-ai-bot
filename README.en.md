@@ -10,7 +10,7 @@ A small bot that lets you chat with Gemini and Claude from Telegram. It runs on 
 
 - **Chat:** Write to the bot and the model you chose answers. Each topic is a separate chat with its own history.
 - **Model choice:** `/model` picks the model for each chat (Gemini or Claude).
-- **Files:** Send photos (up to 5 MB), PDFs (up to 10 MB; Claude reads at most 100 pages) and text files (`.txt`, `.csv`, `.md`, code files; up to 1 MB). Photos sent together are read together. The last 3 files of a chat are remembered for the next 10 messages.
+- **Files:** Send photos (up to 5 MB), PDFs (up to 10 MB) and text files (`.txt`, `.csv`, `.md`, code files; up to 1 MB). Photos sent together are read together. The last 3 files of a chat are remembered for the next 10 messages.
 - **Voice messages:** The bot turns a voice message into text, shows what it understood and answers it. This needs a Gemini key.
 - **Internet search:** The model searches when it needs to and lists its sources under the answer. Works with Claude; free Gemini keys may not be allowed to search, and then the bot answers without searching.
 - **Standing instructions:** `/instructions` sets an instruction for every answer (for example "keep it short").
@@ -55,7 +55,7 @@ Everyone's chats are kept apart. Everyone uses your keys, so their usage is bill
 - **Claude:** Set a monthly spend limit in the [Claude Console](https://platform.claude.com/settings/limits). Requests stop when your credit runs out.
 - **Gemini:** The free tier costs nothing. If you turned on billing, set a monthly cap on the [AI Studio Spend](https://aistudio.google.com/spend) page; it takes effect with a delay of a few minutes.
 - **Internet search** adds a fee and extra reading costs to every search. Set `WEB_SEARCH` to `off` if you do not want it.
-- **Files** are sent to the model again with the next 10 questions in that chat; a long PDF makes every question dearer. Open a new topic or use `/delete` when you are done with a file.
+- **Files** are sent to the model again with the next 10 questions in that chat; a long PDF makes every question dearer. On Claude each PDF page costs about 1,500 tokens: a 150-page PDF alone is 250,000 tokens, counted again for the next 10 questions. Open a new topic or use `/delete` when you are done with a file.
 
 ## Privacy
 
@@ -97,7 +97,7 @@ If a change you made to `wrangler.jsonc` clashes with the new version, the updat
 If the update stops because the new version changes the update workflow itself, update by hand on your computer:
 
 1. Clone your GitHub copy, then run `git remote add upstream https://github.com/UtkuBoraEfil/telegram-ai-bot.git` and `git fetch upstream --tags`.
-2. Run `git merge v1.2.3`, with the newest version from the original repository's tags in place of `v1.2.3`.
+2. Run `git merge --no-edit v1.2.3`, with the newest version from the original repository's tags in place of `v1.2.3`.
 3. Run `git push origin main`. Cloudflare deploys the new version within a few minutes.
 
 If the update says your copy does not share history with the original, set the bot up again with the **Deploy to Cloudflare** button and copy your settings in `wrangler.jsonc` over from the old copy.
