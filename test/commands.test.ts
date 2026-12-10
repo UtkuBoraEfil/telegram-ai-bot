@@ -41,9 +41,19 @@ it("answers unknown commands and non-text messages without calling a model", asy
 	const user = newUserId();
 	await send(user, "/nedir");
 	expect(lastText()).toBe(t("tr", "unknown_command"));
-	await send(user, undefined, { lang: "en" });
+	await send(user, undefined, { lang: "en", extra: { photo: [{ file_id: "p", width: 1, height: 1 }] } });
 	expect(lastText()).toBe(t("en", "unsupported_message"));
+	await send(user, undefined, { extra: { voice: { file_id: "v", duration: 2 } } });
+	expect(lastText()).toBe(t("tr", "unsupported_message"));
 	expect(fakes.gemini()).toEqual([]);
+});
+
+it("ignores service messages such as a newly created topic", async () => {
+	const user = newUserId();
+	await send(user, undefined, { threadId: 7, extra: { forum_topic_created: { name: "New chat", icon_color: 0 } } });
+	await send(user, undefined, { threadId: 7, extra: { forum_topic_edited: { name: "Başlık" } } });
+	await send(user, undefined);
+	expect(fakes.calls).toEqual([]);
 });
 
 it("passes ordinary text on to the chat", async () => {
