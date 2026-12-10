@@ -56,3 +56,12 @@ it("stops sending files from messages older than the last ten", async () => {
 	expect(messages[0]).toEqual({ role: "user", text: 'Bak.\n[Earlier file "old.txt" is no longer attached.]' });
 	expect(fakes.downloads()).toEqual(["new"]);
 });
+
+it("fails with its own reason when the newest message's files together go over the limit", async () => {
+	fakes.addFile("a", new Uint8Array(8 * 1024 * 1024));
+	fakes.addFile("b", new Uint8Array(8 * 1024 * 1024));
+	const pdf = (id: string): FileRef => ({ kind: "pdf", fileId: id, mime: "application/pdf", name: `${id}.pdf` });
+	await expect(loadFiles(TOKEN, [{ role: "user", text: "", files: [pdf("a"), pdf("b")] }])).rejects.toMatchObject({
+		reason: "total too big",
+	});
+});

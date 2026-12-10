@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { handleChat, withSources } from "../src/chat";
 import { handleUpdate } from "../src/commands";
 import type { Env } from "../src/env";
@@ -45,8 +45,26 @@ it("refuses an album whose files together go over the request limit", async () =
 	const big = (id: string, size?: number) => textUpdate(user, undefined, { extra: { document: { file_id: id, file_name: `${id}.pdf`, file_size: size } } });
 	// The second file reports no size, which counts as a PDF's full 10 MB.
 	await inBot(user, (bot) => handleUpdate(bot, big("a", 8 * 1024 * 1024), [big("b").message as TgMessage]));
-	expect(lastText()).toBe(t("tr", "file_too_big", { mb: 14 }));
+	expect(lastText()).toBe(t("tr", "files_too_big_total", { mb: 14 }));
 	expect(fakes.downloads()).toEqual([]);
+});
+
+it("refuses files whose real sizes together go over the request limit, though each one reported less", async () => {
+	const user = newUserId();
+	const pdf = (id: string) => textUpdate(user, undefined, { extra: { document: { file_id: id, file_name: `${id}.pdf`, file_size: 10 } } });
+	fakes.addFile("a", new Uint8Array(8 * 1024 * 1024));
+	fakes.addFile("b", new Uint8Array(8 * 1024 * 1024));
+	const logs: string[] = [];
+	const log = vi.spyOn(console, "log").mockImplementation((line: string) => void logs.push(line));
+	try {
+		await inBot(user, (bot) => handleUpdate(bot, pdf("a"), [pdf("b").message as TgMessage]));
+	} finally {
+		log.mockRestore();
+	}
+	expect(lastText()).toBe(t("tr", "files_too_big_total", { mb: 14 }));
+	expect(fakes.gemini()).toEqual([]);
+	expect(logs).toContain(JSON.stringify({ event: "download_failed", reason: "total too big" }));
+	expect(logs.join("\n")).not.toContain("a.pdf");
 });
 
 it("tells the user when a file cannot be downloaded", async () => {
