@@ -1,4 +1,12 @@
+import type { FileRef } from "./attachments";
 import type { ChatMessage } from "./providers/types";
+
+/** A message as stored: the files are Telegram references, downloaded again when needed. */
+export interface StoredMessage {
+	role: ChatMessage["role"];
+	text: string;
+	files?: FileRef[];
+}
 
 export interface Job {
 	updateId: number;
@@ -137,26 +145,32 @@ export class UserStore {
 
 	// ---- messages ----
 
-	addMessage(threadId: number, role: ChatMessage["role"], text: string, now: number): void {
+	/** Stores a message. Files are kept only as Telegram references, never their content. */
+	addMessage(threadId: number, role: ChatMessage["role"], text: string, now: number, files: FileRef[] = []): void {
 		this.sql.exec(
-			"INSERT INTO messages (thread_id, role, text, created_at) VALUES (?, ?, ?, ?)",
+			"INSERT INTO messages (thread_id, role, text, attachments, created_at) VALUES (?, ?, ?, ?, ?)",
 			threadId,
 			role,
 			text,
+			files.length > 0 ? JSON.stringify(files) : null,
 			now,
 		);
 	}
 
 	/** The last `limit` messages of a thread, oldest first. */
-	recentMessages(threadId: number, limit: number): ChatMessage[] {
+	recentMessages(threadId: number, limit: number): StoredMessage[] {
 		const rows = this.sql
-			.exec<{ role: string; text: string }>(
-				"SELECT role, text FROM messages WHERE thread_id = ? ORDER BY id DESC LIMIT ?",
+			.exec<{ role: string; text: string; attachments: string | null }>(
+				"SELECT role, text, attachments FROM messages WHERE thread_id = ? ORDER BY id DESC LIMIT ?",
 				threadId,
 				limit,
 			)
 			.toArray();
-		return rows.reverse().map((row) => ({ role: row.role === "assistant" ? "assistant" : "user", text: row.text }));
+		return rows.reverse().map((row) => {
+			const message: StoredMessage = { role: row.role === "assistant" ? "assistant" : "user", text: row.text };
+			if (row.attachments) message.files = JSON.parse(row.attachments) as FileRef[];
+			return message;
+		});
 	}
 
 	deleteThread(threadId: number): void {

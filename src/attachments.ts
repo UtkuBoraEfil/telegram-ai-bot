@@ -1,3 +1,5 @@
+import type { Attachment, ChatMessage } from "./providers/types";
+import type { StoredMessage } from "./store";
 import { callTelegram, hasContent, type TgMessage } from "./telegram";
 
 export type FileKind = "image" | "pdf" | "text";
@@ -156,4 +158,56 @@ export async function downloadFile(token: string, fileId: string, maxBytes: numb
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	if (bytes.byteLength > maxBytes) throw new DownloadError("too big");
 	return bytes;
+}
+
+/** How many files of the conversation go to the model with each question; older ones become a short note. */
+export const FILES_KEPT = 3;
+/** All files of one request together stay under this (Gemini's request limit, after base64). */
+export const MAX_TOTAL_BYTES = 14 * MB;
+/** Files in messages older than this many are not sent again: each one costs tokens on every question. */
+export const FILES_RECENT_MESSAGES = 10;
+
+/**
+ * Turns stored messages into what the model gets: the files of the newest message, and of the last
+ * FILES_RECENT_MESSAGES messages up to FILES_KEPT files in all, are downloaded again; the rest are
+ * mentioned by name. A file of the newest message that cannot be downloaded throws DownloadError;
+ * an older one becomes a note.
+ */
+export async function loadFiles(token: string, stored: StoredMessage[]): Promise<ChatMessage[]> {
+	const result: ChatMessage[] = stored.map((message) => ({ role: message.role, text: message.text }));
+	let kept = 0;
+	let bytes = 0;
+	for (let index = stored.length - 1; index >= 0; index--) {
+		const files = stored[index]?.files ?? [];
+		const target = result[index];
+		if (files.length === 0 || !target) continue;
+		const isNewest = index === stored.length - 1;
+		const isRecent = index >= stored.length - FILES_RECENT_MESSAGES;
+		const attachments: Attachment[] = [];
+		const notes: string[] = [];
+		for (const file of files) {
+			if (!isNewest && (!isRecent || kept >= FILES_KEPT || bytes >= MAX_TOTAL_BYTES)) {
+				notes.push(`[Earlier file "${file.name}" is no longer attached.]`);
+				continue;
+			}
+			// Counted before downloading, so failed downloads use up the allowance too.
+			kept++;
+			try {
+				const data = await downloadFile(token, file.fileId, MAX_BYTES[file.kind]);
+				if (bytes + data.byteLength > MAX_TOTAL_BYTES) {
+					if (isNewest) throw new DownloadError("too big");
+					notes.push(`[Earlier file "${file.name}" is no longer attached.]`);
+					continue;
+				}
+				bytes += data.byteLength;
+				attachments.push({ kind: file.kind, mime: file.mime, name: file.name, data });
+			} catch (error) {
+				if (isNewest || !(error instanceof DownloadError)) throw error;
+				notes.push(`[File "${file.name}" could not be loaded again.]`);
+			}
+		}
+		if (attachments.length > 0) target.attachments = attachments;
+		if (notes.length > 0) target.text = [target.text, ...notes].filter((part) => part !== "").join("\n");
+	}
+	return result;
 }
