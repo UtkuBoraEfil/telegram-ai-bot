@@ -4,9 +4,11 @@ import { handleUpdate } from "./commands";
 import { intSetting, type Env } from "./env";
 import { langFor, t } from "./i18n";
 import { UserStore } from "./store";
-import { sendText, targetOf, type TgUpdate } from "./telegram";
+import { sendText, targetOf, type TgMessage, type TgUpdate } from "./telegram";
 
 const MAX_ATTEMPTS = 2;
+/** Telegram delivers the photos of an album one by one; waiting this long lets the rest arrive first. */
+const ALBUM_WAIT_MS = 1500;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One per Telegram user: their inbox, conversations, messages and settings. */
@@ -62,8 +64,14 @@ export class UserBot extends DurableObject<Env> {
 			this.store.bumpAttempts(job.updateId);
 			console.log(JSON.stringify({ event: "job_start", update_id: job.updateId, attempt: job.attempts + 1 }));
 			try {
-				await handleUpdate(bot, update);
+				const others = await this.restOfAlbum(bot, job.updateId, update, job.attempts === 0);
+				await handleUpdate(
+					bot,
+					update,
+					others.map((other) => other.message),
+				);
 				this.store.finishJob(job.updateId, Date.now());
+				for (const other of others) this.store.finishJob(other.updateId, Date.now());
 			} catch (error) {
 				console.error(
 					JSON.stringify({
@@ -79,6 +87,25 @@ export class UserBot extends DurableObject<Env> {
 		this.store.purgeFinishedJobs(Date.now() - DAY_MS);
 		const retentionDays = intSetting(this.env.RETENTION_DAYS, 0);
 		if (retentionDays > 0) this.store.purgeOlderThan(Date.now() - retentionDays * DAY_MS);
+	}
+
+	/** The other waiting messages of the album this update belongs to; none if it is not part of one. */
+	private async restOfAlbum(
+		bot: BotContext,
+		updateId: number,
+		update: TgUpdate,
+		firstAttempt: boolean,
+	): Promise<{ updateId: number; message: TgMessage }[]> {
+		const groupId = update.message?.media_group_id;
+		if (!groupId) return [];
+		if (firstAttempt) await bot.sleep(ALBUM_WAIT_MS);
+		return this.store
+			.albumJobs(groupId)
+			.filter((job) => job.updateId !== updateId)
+			.flatMap((job) => {
+				const message = (JSON.parse(job.payload) as TgUpdate).message;
+				return message ? [{ updateId: job.updateId, message }] : [];
+			});
 	}
 
 	private async reportFailure(update: TgUpdate): Promise<void> {
