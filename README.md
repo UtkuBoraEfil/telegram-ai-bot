@@ -4,8 +4,6 @@
 
 Telegram'dan Gemini ve Claude ile sohbet etmeni sağlayan küçük bir bot. Kendi Cloudflare hesabında, kendi API anahtarlarınla çalışır. Bot sana ve izin verdiğin kişilere cevap verir; başka kimse kullanamaz.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/UtkuBoraEfil/telegram-ai-bot)
-
 ## Neler yapabilir
 
 - **Sohbet:** Bota yazarsın, seçtiğin model cevap verir. Her konu (topic) ayrı bir sohbettir ve kendi geçmişini hatırlar.
@@ -31,15 +29,15 @@ Kurulum için terminal gerekmez.
 
 1. **Bot oluştur.** Telegram'da [@BotFather](https://t.me/BotFather)'a `/newbot` yaz. Bir ad ve sonu `bot` ile biten bir kullanıcı adı seç. Verdiği token'ı (`123456:ABC...`) bir yere kopyala.
 2. **Anahtarlarını al.** Yukarıdaki bağlantılardan Gemini ve/veya Claude anahtarını oluştur.
-3. **Yükle.** Bu sayfanın başındaki **Deploy to Cloudflare** düğmesine bas. Cloudflare ve GitHub'a giriş yap. Formda şunları doldur:
+3. **Kopyala.** Bu sayfanın sağ üstündeki **Fork** düğmesine, sonra **Create fork**'a bas. Depo artık senin GitHub hesabında da var; bot oradan yüklenecek.
+4. **Yükle.** [Cloudflare paneline](https://dash.cloudflare.com) gir: **Workers & Pages** → **Create application** → **GitHub**. GitHub izin sorunca **Only select repositories** seçip `telegram-ai-bot`'u işaretle. Listeden `telegram-ai-bot`'u seç, ayarlara dokunmadan **Save and Deploy**'a bas ve bitmesini bekle. Cloudflare sana botunun adresini gösterir (`https://telegram-ai-bot.<adın>.workers.dev` gibi).
+5. **Anahtarları gir.** Aynı sayfada **Settings** → **Variables and Secrets** → **Add**. Tür olarak **Secret** seç ve şu dördünü tek tek ekle, her birinden sonra **Deploy**'a bas:
    - `TELEGRAM_BOT_TOKEN`: 1. adımdaki token
    - `SETUP_PASSWORD`: kendin uydurduğun uzun bir şifre; bir yere not et
    - `GEMINI_API_KEY`: Gemini anahtarın; yoksa `-` yaz
    - `ANTHROPIC_API_KEY`: Claude anahtarın; yoksa `-` yaz
-
-   **Deploy**'a bas ve bitmesini bekle. Cloudflare sana botunun adresini gösterir (`https://telegram-ai-bot.<adın>.workers.dev` gibi).
-4. **Telegram'a bağla.** Tarayıcıda bu adresin sonuna `/setup` ekleyerek aç (`https://telegram-ai-bot.<adın>.workers.dev/setup`). Şifreni gir ve **Kur**'a bas. Bütün satırlar "tamam" olmalı.
-5. **Sahibi ol.** Telegram'da botuna `/start şifren` yaz (örneğin `/start benim-uzun-sifrem`). Bot seni sahibi yapar ve şifreli mesajı siler.
+6. **Telegram'a bağla.** Tarayıcıda bot adresinin sonuna `/setup` ekleyerek aç (`https://telegram-ai-bot.<adın>.workers.dev/setup`). Şifreni gir ve **Kur**'a bas. Bütün satırlar "tamam" olmalı.
+7. **Sahibi ol.** Telegram'da botuna `/start şifren` yaz (örneğin `/start benim-uzun-sifrem`). Bot seni sahibi yapar ve şifreli mesajı siler.
 
 Artık bota yazabilirsin. Cevaplar boş ya da bozuk görünüyorsa Telegram'ı güncelle.
 
@@ -69,7 +67,7 @@ Bot kişisel kullanım içindir. Herkese açık bir hizmet olarak işletme; Gemi
 
 ## Ayarlar
 
-Ayarlar GitHub'daki kopyanda, `wrangler.jsonc` dosyasının `vars` bölümündedir. Dosyayı GitHub'da açıp kalem simgesiyle düzenle ve kaydet (**Commit changes**). Cloudflare yeni ayarlarla botu birkaç dakika içinde kendiliğinden yeniden yükler.
+Ayarlar GitHub'daki fork'unda, `wrangler.jsonc` dosyasının `vars` bölümündedir. Dosyayı GitHub'da açıp kalem simgesiyle düzenle ve kaydet (**Commit changes**). Cloudflare yeni ayarlarla botu birkaç dakika içinde kendiliğinden yeniden yükler.
 
 | Ayar | Varsayılan | Ne işe yarar |
 |---|---|---|
@@ -86,26 +84,15 @@ Anahtarları ve şifreyi değiştirmek için: Cloudflare panelinde **Workers & P
 
 ## Güncelleme
 
-1. GitHub'daki kopyanda **Actions** sekmesine gir, soldan **Update the bot**'u seç ve **Run workflow**'a bas.
-2. İş bitince üstüne tıkla; özetteki bağlantıyı aç. Yeni sürümdeki değişiklikleri görürsün.
-3. **Create pull request**, ardından **Merge pull request**'e bas. Cloudflare yeni sürümü birkaç dakika içinde yükler.
+1. GitHub'daki fork'unu aç (`https://github.com/<adın>/telegram-ai-bot`). Dosya listesinin üstündeki **Sync fork** düğmesine, sonra **Update branch**'e bas.
+2. Cloudflare yeni sürümü birkaç dakika içinde kendiliğinden yükler. Sohbetlerin ve izinler silinmez.
 
-Sohbetlerin ve izinler silinmez. Özet "You already have …" diyorsa zaten en yeni sürümdesin.
-
-`wrangler.jsonc` dosyasında yaptığın bir değişiklik yeni sürümle çakışırsa işlem durur ve nedenini yazar. O zaman değişikliğini geri al, güncellemeyi yeniden çalıştır ve değişikliğini yeniden yap.
-
-Güncelleme, yeni sürüm güncelleme iş akışının kendisini değiştirdiği için durursa güncellemeyi bilgisayarından elle yap:
-
-1. GitHub'daki kopyanı bilgisayarına klonla, sonra `git remote add upstream https://github.com/UtkuBoraEfil/telegram-ai-bot.git` ve `git fetch upstream --tags` komutlarını çalıştır.
-2. `git merge --no-edit v1.2.3` komutunu çalıştır; `v1.2.3` yerine asıl deponun etiketlerindeki en yeni sürümü yaz.
-3. `git push origin main` komutunu çalıştır. Cloudflare yeni sürümü birkaç dakika içinde yükler.
-
-Güncelleme kopyanın asıl depoyla ortak geçmişi olmadığını söylerse botu **Deploy to Cloudflare** düğmesiyle yeniden kur ve `wrangler.jsonc` içindeki ayarlarını eski kopyadan yenisine aktar.
+Düğme "This branch is not behind" diyorsa zaten en yeni sürümdesin. `wrangler.jsonc` dosyasında yaptığın bir değişiklik yeni sürümle çakışırsa GitHub bunu söyler ve değişikliklerini atma seçeneği sunar; güncellemeden sonra değişikliğini yeniden yap.
 
 ## Sorun giderme
 
 - **Cevaplar boş ya da bozuk görünüyor:** Telegram'ı güncelle.
-- **"Bu bot henüz kurulmadı":** Kurulumun 4. ve 5. adımlarını yap.
+- **"Bu bot henüz kurulmadı":** Kurulumun 6. ve 7. adımlarını yap.
 - **Gemini "bölgende kullanılamıyor" gibi bir hata veriyor:** Cloudflare botu sana yakın bir veri merkezinde çalıştırır; o yerden Gemini kullanılamıyor olabilir. `wrangler.jsonc` dosyasına en üst düzeyde `"placement": { "region": "gcp:us-central1" }` satırını ekle ve kaydet.
 - **"API anahtarı geçersiz" ya da "kredi bitmiş":** Anahtarını ya da kredini sağlayıcının sitesinden kontrol et, Cloudflare'de anahtarı güncelle.
 - **Şifreyi unuttum:** Cloudflare panelinde `SETUP_PASSWORD` değerini yenisiyle değiştir.

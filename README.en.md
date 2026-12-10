@@ -4,8 +4,6 @@
 
 A small bot that lets you chat with Gemini and Claude from Telegram. It runs on your own Cloudflare account with your own API keys. It answers you and the people you allow; nobody else can use it.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/UtkuBoraEfil/telegram-ai-bot)
-
 ## What it does
 
 - **Chat:** Write to the bot and the model you chose answers. Each topic is a separate chat with its own history.
@@ -31,15 +29,15 @@ You do not need a terminal.
 
 1. **Create a bot.** In Telegram, send `/newbot` to [@BotFather](https://t.me/BotFather). Choose a name and a username ending in `bot`. Copy the token it gives you (`123456:ABC...`).
 2. **Get your keys.** Create a Gemini and/or Claude key with the links above.
-3. **Deploy.** Press the **Deploy to Cloudflare** button at the top of this page. Sign in to Cloudflare and GitHub. Fill in the form:
+3. **Copy.** Press the **Fork** button at the top right of this page, then **Create fork**. The repository now also lives in your GitHub account; the bot is deployed from there.
+4. **Deploy.** Open the [Cloudflare dashboard](https://dash.cloudflare.com): **Workers & Pages** → **Create application** → **GitHub**. When GitHub asks for access, choose **Only select repositories** and tick `telegram-ai-bot`. Pick `telegram-ai-bot` from the list, leave the settings as they are, press **Save and Deploy** and wait for it to finish. Cloudflare shows your bot's address (like `https://telegram-ai-bot.<your-name>.workers.dev`).
+5. **Enter your keys.** On the same page, **Settings** → **Variables and Secrets** → **Add**. Choose the type **Secret** and add these four one by one, pressing **Deploy** after each:
    - `TELEGRAM_BOT_TOKEN`: the token from step 1
    - `SETUP_PASSWORD`: a long password you make up; write it down
    - `GEMINI_API_KEY`: your Gemini key, or `-` if you have none
    - `ANTHROPIC_API_KEY`: your Claude key, or `-` if you have none
-
-   Press **Deploy** and wait for it to finish. Cloudflare shows your bot's address (like `https://telegram-ai-bot.<your-name>.workers.dev`).
-4. **Connect it to Telegram.** Open that address with `/setup` at the end (`https://telegram-ai-bot.<your-name>.workers.dev/setup`). Enter your password and press **Set up**. Every line should say "ok".
-5. **Become the owner.** In Telegram, send `/start your-password` to your bot (for example `/start my-long-password`). The bot makes you its owner and deletes the message with the password.
+6. **Connect it to Telegram.** Open the bot's address with `/setup` at the end (`https://telegram-ai-bot.<your-name>.workers.dev/setup`). Enter your password and press **Set up**. Every line should say "ok".
+7. **Become the owner.** In Telegram, send `/start your-password` to your bot (for example `/start my-long-password`). The bot makes you its owner and deletes the message with the password.
 
 You can now write to your bot. If replies look empty or broken, update Telegram.
 
@@ -69,7 +67,7 @@ The bot is for personal use. Do not run it as a public service; the Gemini and C
 
 ## Settings
 
-Settings are in your GitHub copy, in the `vars` section of `wrangler.jsonc`. Open the file on GitHub, edit it with the pencil icon and save (**Commit changes**). Cloudflare redeploys the bot with the new settings within a few minutes.
+Settings are in your GitHub fork, in the `vars` section of `wrangler.jsonc`. Open the file on GitHub, edit it with the pencil icon and save (**Commit changes**). Cloudflare redeploys the bot with the new settings within a few minutes.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -86,26 +84,15 @@ To change keys or the password: Cloudflare dashboard → **Workers & Pages** →
 
 ## Updating
 
-1. In your GitHub copy, open the **Actions** tab, pick **Update the bot** on the left and press **Run workflow**.
-2. When it finishes, click it and open the link in its summary. You see what changed in the new version.
-3. Press **Create pull request**, then **Merge pull request**. Cloudflare deploys the new version within a few minutes.
+1. Open your fork on GitHub (`https://github.com/<your-name>/telegram-ai-bot`). Above the file list, press **Sync fork**, then **Update branch**.
+2. Cloudflare deploys the new version by itself within a few minutes. Your chats and permissions are kept.
 
-Your chats and permissions are kept. If the summary says "You already have …", you are on the latest version.
-
-If a change you made to `wrangler.jsonc` clashes with the new version, the update stops and says why. Undo your change, run the update again, then make your change again.
-
-If the update stops because the new version changes the update workflow itself, update by hand on your computer:
-
-1. Clone your GitHub copy, then run `git remote add upstream https://github.com/UtkuBoraEfil/telegram-ai-bot.git` and `git fetch upstream --tags`.
-2. Run `git merge --no-edit v1.2.3`, with the newest version from the original repository's tags in place of `v1.2.3`.
-3. Run `git push origin main`. Cloudflare deploys the new version within a few minutes.
-
-If the update says your copy does not share history with the original, set the bot up again with the **Deploy to Cloudflare** button and copy your settings in `wrangler.jsonc` over from the old copy.
+If the button says "This branch is not behind", you are already on the latest version. If a change you made to `wrangler.jsonc` clashes with the new version, GitHub says so and offers to discard your changes; make your change again after updating.
 
 ## Troubleshooting
 
 - **Replies look empty or broken:** Update Telegram.
-- **"This bot has not been set up yet":** Do steps 4 and 5 of the setup.
+- **"This bot has not been set up yet":** Do steps 6 and 7 of the setup.
 - **Gemini says it is not available in your region:** Cloudflare runs the bot in a data centre near you, and Gemini may not be available from there. Add `"placement": { "region": "gcp:us-central1" }` at the top level of `wrangler.jsonc` and save.
 - **"API key invalid" or "out of credit":** Check your key or credit on the provider's site, then update the key in Cloudflare.
 - **Forgot the password:** Change `SETUP_PASSWORD` in the Cloudflare dashboard.
