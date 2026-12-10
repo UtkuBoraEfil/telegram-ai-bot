@@ -1,4 +1,8 @@
+# Telegram bot token from @BotFather.
 TELEGRAM_BOT_TOKEN=
+# A long password you make up. You type it once on the /setup page and once in Telegram (/start <password>).
 SETUP_PASSWORD=
+# Gemini API key from Google AI Studio. Write - if you will not use Gemini.
 GEMINI_API_KEY=
+# Claude API key from the Claude Console. Write - if you will not use Claude.
 ANTHROPIC_API_KEY=

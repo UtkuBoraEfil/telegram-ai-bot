@@ -1,0 +1,44 @@
+# Brings in the latest released version of the bot for you to review.
+# Run it from the Actions tab: "Update the bot" → "Run workflow", then open the link in the run's summary,
+# press "Create pull request" and "Merge pull request". Cloudflare deploys the new version once it is merged.
+name: Update the bot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM: https://github.com/UtkuBoraEfil/telegram-ai-bot.git
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge the latest release into the bot-update branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          TAG=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | awk -F/ '{print $3}' | sort -V | tail -n 1)
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::No released version found."
+            exit 1
+          fi
+          git fetch --no-tags "$UPSTREAM" "refs/tags/$TAG"
+          git checkout -B bot-update
+          if ! git merge --no-edit FETCH_HEAD; then
+            echo "::error::Your copy has changes that clash with $TAG (usually in wrangler.jsonc). Undo your change to that file, run this again, then make the change again."
+            exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
+            echo "You already have $TAG." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git push --force origin bot-update
+          echo "Version $TAG is ready. Review and merge it here: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...bot-update?expand=1" >> "$GITHUB_STEP_SUMMARY"
