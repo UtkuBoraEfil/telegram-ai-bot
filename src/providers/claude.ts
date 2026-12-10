@@ -92,6 +92,8 @@ export class ClaudeProvider implements Provider {
 			const blocks: Block[] = [];
 			let inputTokens = 0;
 			let outputTokens = 0;
+			// The server-side search runs in a container; a paused turn carries on in the same one.
+			let container: string | undefined;
 			for (let round = 0; ; round++) {
 				const base = {
 					model: request.model,
@@ -99,6 +101,7 @@ export class ClaudeProvider implements Provider {
 					...(request.system ? { system: request.system } : {}),
 					output_config: { effort: request.effort },
 					...(tools.length > 0 ? { tools } : {}),
+					...(container ? { container } : {}),
 					messages,
 				};
 				const response = request.refusalFallback
@@ -115,6 +118,7 @@ export class ClaudeProvider implements Provider {
 				inputTokens += response.usage.input_tokens;
 				outputTokens += response.usage.output_tokens;
 				blocks.push(...(response.content as Block[]));
+				container = response.container?.id ?? container;
 				if (response.stop_reason !== "pause_turn" || round === MAX_CONTINUES) break;
 				// The server paused a long search: send its work back so it can carry on where it stopped.
 				messages.push({ role: "assistant", content: response.content as Anthropic.ContentBlockParam[] });

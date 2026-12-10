@@ -33,8 +33,9 @@ it("sends files as image and document blocks before the text", async () => {
 	]);
 });
 
-function searchReply(stop: string, content: unknown[]): Reply {
+function searchReply(stop: string, content: unknown[], extra: Record<string, unknown> = {}): Reply {
 	return reply(200, {
+		...extra,
 		id: "msg",
 		type: "message",
 		role: "assistant",
@@ -73,11 +74,18 @@ it("falls back to the top search results when nothing is cited", async () => {
 	expect(result.sources.map((source) => source.url)).toEqual(["https://a.example", "https://b.example"]);
 });
 
-it("continues a paused search turn and adds up the usage", async () => {
-	fakes.queueClaude(searchReply("pause_turn", [results]), searchReply("end_turn", [{ type: "text", text: "Bitti." }]));
+it("continues a paused search turn in the same container and adds up the usage", async () => {
+	fakes.queueClaude(
+		searchReply("pause_turn", [results], { container: { id: "cont_1", expires_at: "2026-12-10T12:00:00Z" } }),
+		searchReply("end_turn", [{ type: "text", text: "Bitti." }]),
+	);
 	const result = await new ClaudeProvider("sk").generate({ ...request, webSearch: true });
 	expect(result.text).toBe("Bitti.");
 	expect(result.usage).toEqual({ inputTokens: 200, outputTokens: 20 });
-	const second = fakes.claude()[1]?.body.messages;
-	expect(second.at(-1)).toMatchObject({ role: "assistant", content: [{ type: "web_search_tool_result" }] });
+	const [first, second] = fakes.claude().map((call) => call.body);
+	expect(first.container).toBeUndefined();
+	expect(second.container).toBe("cont_1");
+	expect(second.messages.at(-1)).toMatchObject({ role: "assistant", content: [{ type: "web_search_tool_result" }] });
+	// The tools stay the same in every round.
+	expect(second.tools).toEqual(first.tools);
 });
