@@ -19,5 +19,22 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0"
+  },
+  "description": "A Telegram bot that relays your chats to Gemini and Claude, running on your own Cloudflare account with your own API keys.",
+  "cloudflare": {
+    "bindings": {
+      "TELEGRAM_BOT_TOKEN": {
+        "description": "Your bot's token. In Telegram, message [@BotFather](https://t.me/BotFather), send `/newbot` and copy the token it gives you."
+      },
+      "SETUP_PASSWORD": {
+        "description": "A long password you make up and keep. You will type it on the `/setup` page and send it to your bot once as `/start <password>`."
+      },
+      "GEMINI_API_KEY": {
+        "description": "Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). Write `-` if you will not use Gemini. Voice messages need a Gemini key."
+      },
+      "ANTHROPIC_API_KEY": {
+        "description": "Claude API key from the [Claude Console](https://platform.claude.com/settings/keys). Write `-` if you will not use Claude."
+      }
+    }
   }
 }
