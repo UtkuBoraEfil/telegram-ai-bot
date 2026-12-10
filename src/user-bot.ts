@@ -27,7 +27,8 @@ export class UserBot extends DurableObject<Env> {
 	}
 
 	/** Works through the inbox in update_id order, one update at a time. */
-	override async alarm(): Promise<void> {
+	override async alarm(alarmInfo?: AlarmInvocationInfo): Promise<void> {
+		if (alarmInfo?.retryCount) console.log(JSON.stringify({ event: "alarm_retry", retry_count: alarmInfo.retryCount }));
 		if (this.working) return;
 		this.working = true;
 		try {
@@ -59,6 +60,7 @@ export class UserBot extends DurableObject<Env> {
 
 			// Counted before the work starts, so a crash in the middle still uses up an attempt.
 			this.store.bumpAttempts(job.updateId);
+			console.log(JSON.stringify({ event: "job_start", update_id: job.updateId, attempt: job.attempts + 1 }));
 			try {
 				await handleUpdate(bot, update);
 				this.store.finishJob(job.updateId, Date.now());
