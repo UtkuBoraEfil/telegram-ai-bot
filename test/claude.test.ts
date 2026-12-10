@@ -30,7 +30,7 @@ it("sends the history through the Messages API", async () => {
 	fakes.queueClaude(claudeText("Deniz."));
 	const result = await new ClaudeProvider("sk-test").generate(request);
 
-	expect(result).toEqual({ text: "Deniz.", usage: { inputTokens: 13, outputTokens: 5 } });
+	expect(result).toEqual({ text: "Deniz.", sources: [], usage: { inputTokens: 13, outputTokens: 5 } });
 	const call = fakes.claude()[0];
 	expect(call?.url).toBe("https://api.anthropic.com/v1/messages");
 	expect(call?.headers.get("authorization")).toBe("Bearer sk-test");

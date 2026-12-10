@@ -52,6 +52,7 @@ export class ClaudeProvider implements Provider {
 
 			return {
 				text,
+				sources: [],
 				usage: {
 					inputTokens: response.usage.input_tokens,
 					outputTokens: response.usage.output_tokens,

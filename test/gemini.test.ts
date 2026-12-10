@@ -30,7 +30,7 @@ it("sends the whole history as steps, statelessly", async () => {
 	fakes.queueGemini(geminiText("Deniz."));
 	const result = await new GeminiProvider("the-key").generate(request);
 
-	expect(result).toEqual({ text: "Deniz.", usage: { inputTokens: 11, outputTokens: 7 } });
+	expect(result).toEqual({ text: "Deniz.", sources: [], usage: { inputTokens: 11, outputTokens: 7 } });
 	const call = fakes.calls[0];
 	expect(call?.url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
 	expect(call?.headers.get("x-goog-api-key")).toBe("the-key");
