@@ -25,13 +25,17 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          TAG=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | awk -F/ '{print $3}' | sort -V | tail -n 1)
+          TAG=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | awk -F/ '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
           if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::No released version found."
             exit 1
           fi
           git fetch --no-tags "$UPSTREAM" "refs/tags/$TAG"
           git checkout -B bot-update
+          if ! git merge-base HEAD FETCH_HEAD >/dev/null 2>&1; then
+            echo "::error::This copy does not share history with the upstream repository, so it cannot be updated automatically. See 'Updating' in the README."
+            exit 1
+          fi
           if ! git merge --no-edit FETCH_HEAD; then
             echo "::error::Your copy has changes that clash with $TAG (usually in wrangler.jsonc). Undo your change to that file, run this again, then make the change again."
             exit 1
@@ -40,5 +44,8 @@ jobs:
             echo "You already have $TAG." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          git push --force origin bot-update
+          if ! git push --force origin bot-update; then
+            echo "::error::This version changes the update workflow itself, so GitHub will not let it update automatically. See 'Updating' in the README."
+            exit 1
+          fi
           echo "Version $TAG is ready. Review and merge it here: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...bot-update?expand=1" >> "$GITHUB_STEP_SUMMARY"

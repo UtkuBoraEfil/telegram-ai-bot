@@ -94,6 +94,14 @@ Sohbetlerin ve izinler silinmez. Özet "You already have …" diyorsa zaten en y
 
 `wrangler.jsonc` dosyasında yaptığın bir değişiklik yeni sürümle çakışırsa işlem durur ve nedenini yazar. O zaman değişikliğini geri al, güncellemeyi yeniden çalıştır ve değişikliğini yeniden yap.
 
+Güncelleme, yeni sürüm güncelleme iş akışının kendisini değiştirdiği için durursa güncellemeyi bilgisayarından elle yap:
+
+1. GitHub'daki kopyanı bilgisayarına klonla, sonra `git remote add upstream https://github.com/UtkuBoraEfil/telegram-ai-bot.git` ve `git fetch upstream --tags` komutlarını çalıştır.
+2. `git merge v1.2.3` komutunu çalıştır; `v1.2.3` yerine asıl deponun etiketlerindeki en yeni sürümü yaz.
+3. `git push origin main` komutunu çalıştır. Cloudflare yeni sürümü birkaç dakika içinde yükler.
+
+Güncelleme kopyanın asıl depoyla ortak geçmişi olmadığını söylerse botu **Deploy to Cloudflare** düğmesiyle yeniden kur ve `wrangler.jsonc` içindeki ayarlarını eski kopyadan yenisine aktar.
+
 ## Sorun giderme
 
 - **Cevaplar boş ya da bozuk görünüyor:** Telegram'ı güncelle.
