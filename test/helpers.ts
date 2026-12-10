@@ -16,6 +16,8 @@ export interface UpdateOptions {
 	lang?: string;
 	updateId?: number;
 	chatType?: string;
+	/** Extra message fields, e.g. `{ photo: [...] }` or a service field like `{ forum_topic_created: {...} }`. */
+	extra?: Record<string, unknown>;
 }
 
 function sender(userId: number, lang: string | undefined) {
@@ -32,6 +34,7 @@ export function textUpdate(userId: number, text: string | undefined, options: Up
 			from: sender(userId, options.lang),
 			...(text === undefined ? {} : { text }),
 			...(options.threadId ? { message_thread_id: options.threadId } : {}),
+			...options.extra,
 		},
 	};
 }

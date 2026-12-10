@@ -19,6 +19,29 @@ export interface TgMessage {
 	message_thread_id?: number;
 }
 
+/** Message fields that carry something a person sent. Anything else without text is a service message. */
+const CONTENT_FIELDS = [
+	"photo",
+	"document",
+	"voice",
+	"audio",
+	"video",
+	"video_note",
+	"animation",
+	"sticker",
+	"contact",
+	"location",
+	"venue",
+	"poll",
+	"dice",
+	"story",
+];
+
+/** True for messages a person sent, false for service messages such as "topic created". */
+export function hasContent(message: TgMessage): boolean {
+	return message.text !== undefined || CONTENT_FIELDS.some((field) => field in message);
+}
+
 export interface TgCallbackQuery {
 	id: string;
 	from: TgUser;
@@ -144,8 +167,14 @@ export async function sendAnswer(token: string, target: Target, markdown: string
 export async function sendTyping(token: string, target: Target): Promise<void> {
 	try {
 		await callTelegram(token, "sendChatAction", { ...address(target), action: "typing" });
-	} catch {
-		// cosmetic
+	} catch (error) {
+		// Cosmetic, so never fatal; logged without content to see why Telegram refused it.
+		console.log(
+			JSON.stringify({
+				event: "typing_failed",
+				description: error instanceof TelegramError ? error.description : "network error",
+			}),
+		);
 	}
 }
 

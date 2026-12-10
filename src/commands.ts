@@ -3,6 +3,7 @@ import { langFor, t, type Lang } from "./i18n";
 import { availableModels, resolveModel } from "./models";
 import {
 	callTelegram,
+	hasContent,
 	sendText,
 	targetOf,
 	TelegramError,
@@ -48,6 +49,8 @@ export async function handleUpdate(bot: BotContext, update: TgUpdate): Promise<v
 	const lang = langFor(message.from?.language_code);
 	const token = bot.env.TELEGRAM_BOT_TOKEN;
 
+	// Telegram also sends service messages (a topic was created or renamed); they need no answer.
+	if (!hasContent(message)) return;
 	if (message.text === undefined) {
 		await sendText(token, targetOf(message), t(lang, "unsupported_message"));
 		return;
