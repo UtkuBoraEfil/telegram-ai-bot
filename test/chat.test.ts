@@ -25,7 +25,7 @@ beforeEach(() => {
 async function ask(userId: number, text: string, threadId = 0, env: Partial<Env> = {}, lang: "tr" | "en" = "tr") {
 	const message = textUpdate(userId, text, { threadId }).message;
 	if (!message) throw new Error("no message");
-	await inBot(userId, (bot) => handleChat(bot, message, lang), env);
+	await inBot(userId, (bot) => handleChat(bot, message, lang, { text, files: [] }), env);
 }
 
 it("builds the system prompt from the date and the personal instruction", () => {
@@ -46,7 +46,7 @@ it("answers a question with the first available model and stores the turn", asyn
 		generation_config: { thinking_level: "low" },
 		input: [{ type: "user_input", content: "Merhaba" }],
 	});
-	expect(fakes.telegramMethods()).toEqual(["sendChatAction", "sendRichMessage"]);
+	expect(fakes.telegramMethods()).toEqual(["sendChatAction", "sendMessageDraft", "sendRichMessage"]);
 	expect(fakes.telegram("sendRichMessage")[0]).toEqual({ chat_id: user, rich_message: { markdown: "Merhaba Deniz!" } });
 
 	await inBot(user, async (bot) => {

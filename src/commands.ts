@@ -1,4 +1,5 @@
-import { handleChat, type BotContext } from "./chat";
+import { incomingOf, MAX_BYTES, MAX_TOTAL_BYTES, mbOf, type FileRef } from "./attachments";
+import { handleChat, type BotContext, type ChatInput } from "./chat";
 import { langFor, t, type Lang } from "./i18n";
 import { availableModels, resolveModel } from "./models";
 import {
@@ -38,8 +39,11 @@ export function parseCommand(text: string): { name: string; args: string } | nul
 	return { name: (match[1] ?? "").toLowerCase(), args: (match[2] ?? "").trim() };
 }
 
-/** Entry point for one update of an allowed user. */
-export async function handleUpdate(bot: BotContext, update: TgUpdate): Promise<void> {
+/**
+ * Entry point for one update of an allowed user. `album` holds the other messages of an album
+ * (photos or files sent together), which are answered together with this one.
+ */
+export async function handleUpdate(bot: BotContext, update: TgUpdate, album: TgMessage[] = []): Promise<void> {
 	if (update.callback_query) {
 		await handleCallback(bot, update.callback_query);
 		return;
@@ -52,12 +56,20 @@ export async function handleUpdate(bot: BotContext, update: TgUpdate): Promise<v
 	// Telegram also sends service messages (a topic was created or renamed); they need no answer.
 	if (!hasContent(message)) return;
 	if (message.text === undefined) {
-		await sendText(token, targetOf(message), t(lang, "unsupported_message"));
+		const input = chatInput([message, ...album]);
+		if (input !== null && "tooBig" in input) {
+			const key = input.tooBig === "total" ? "files_too_big_total" : "file_too_big";
+			await sendText(token, targetOf(message), t(lang, key, { mb: input.maxMb }));
+		} else if (input === null) {
+			await sendText(token, targetOf(message), t(lang, "unsupported_message"));
+		} else {
+			await handleChat(bot, message, lang, input);
+		}
 		return;
 	}
 	const command = parseCommand(message.text);
 	if (!command) {
-		await handleChat(bot, message, lang);
+		await handleChat(bot, message, lang, { text: message.text, files: [] });
 		return;
 	}
 	const name = COMMANDS[command.name];
@@ -66,6 +78,31 @@ export async function handleUpdate(bot: BotContext, update: TgUpdate): Promise<v
 		return;
 	}
 	await runCommand(bot, message, lang, name, command.args);
+}
+
+type TooBig = { tooBig: "file" | "total"; maxMb: number };
+
+/**
+ * What a message without text (and the rest of its album) asks the model: the first caption and
+ * every readable file. `tooBig` says whether one file or all of them together went over the size
+ * limit `maxMb`; null means nothing in it can be read.
+ */
+function chatInput(messages: TgMessage[]): ChatInput | TooBig | null {
+	const text = messages.map((message) => message.caption ?? "").find((caption) => caption !== "") ?? "";
+	const files: FileRef[] = [];
+	let total = 0;
+	for (const message of messages) {
+		const incoming = incomingOf(message);
+		if (incoming.type === "too_big") return { tooBig: "file", maxMb: incoming.maxMb };
+		if (incoming.type === "voice") return { text, files: [], voice: { fileId: incoming.fileId, mime: incoming.mime } };
+		if (incoming.type === "file") {
+			files.push(incoming.file);
+			// A missing size counts as the largest the kind allows, so it cannot slip past the total.
+			total += incoming.size ?? MAX_BYTES[incoming.file.kind];
+		}
+	}
+	if (total > MAX_TOTAL_BYTES) return { tooBig: "total", maxMb: mbOf(MAX_TOTAL_BYTES) };
+	return files.length > 0 ? { text, files } : null;
 }
 
 async function runCommand(

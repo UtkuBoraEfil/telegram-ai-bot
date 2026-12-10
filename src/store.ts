@@ -1,4 +1,12 @@
+import type { FileRef } from "./attachments";
 import type { ChatMessage } from "./providers/types";
+
+/** A message as stored: the files are Telegram references, downloaded again when needed. */
+export interface StoredMessage {
+	role: ChatMessage["role"];
+	text: string;
+	files?: FileRef[];
+}
 
 export interface Job {
 	updateId: number;
@@ -93,6 +101,22 @@ export class UserStore {
 		this.sql.exec("UPDATE inbox SET done_at = ?, payload = '' WHERE update_id = ?", now, updateId);
 	}
 
+	/** The unfinished updates of one album (photos or files sent together), lowest update_id first. */
+	albumJobs(mediaGroupId: string): Job[] {
+		return this.sql
+			.exec<{ update_id: number; payload: string; attempts: number }>(
+				// Finished rows have an empty payload, which is not JSON: the CASE keeps json_extract
+				// away from them whatever order SQLite checks the conditions in.
+				`SELECT update_id, payload, attempts FROM inbox
+				 WHERE done_at IS NULL
+				 AND json_extract(CASE WHEN done_at IS NULL THEN payload END, '$.message.media_group_id') = ?
+				 ORDER BY update_id`,
+				mediaGroupId,
+			)
+			.toArray()
+			.map((row) => ({ updateId: row.update_id, payload: row.payload, attempts: row.attempts }));
+	}
+
 	/** Forgets finished updates older than `cutoff`. */
 	purgeFinishedJobs(cutoff: number): void {
 		this.sql.exec("DELETE FROM inbox WHERE done_at IS NOT NULL AND done_at < ?", cutoff);
@@ -137,26 +161,32 @@ export class UserStore {
 
 	// ---- messages ----
 
-	addMessage(threadId: number, role: ChatMessage["role"], text: string, now: number): void {
+	/** Stores a message. Files are kept only as Telegram references, never their content. */
+	addMessage(threadId: number, role: ChatMessage["role"], text: string, now: number, files: FileRef[] = []): void {
 		this.sql.exec(
-			"INSERT INTO messages (thread_id, role, text, created_at) VALUES (?, ?, ?, ?)",
+			"INSERT INTO messages (thread_id, role, text, attachments, created_at) VALUES (?, ?, ?, ?, ?)",
 			threadId,
 			role,
 			text,
+			files.length > 0 ? JSON.stringify(files) : null,
 			now,
 		);
 	}
 
 	/** The last `limit` messages of a thread, oldest first. */
-	recentMessages(threadId: number, limit: number): ChatMessage[] {
+	recentMessages(threadId: number, limit: number): StoredMessage[] {
 		const rows = this.sql
-			.exec<{ role: string; text: string }>(
-				"SELECT role, text FROM messages WHERE thread_id = ? ORDER BY id DESC LIMIT ?",
+			.exec<{ role: string; text: string; attachments: string | null }>(
+				"SELECT role, text, attachments FROM messages WHERE thread_id = ? ORDER BY id DESC LIMIT ?",
 				threadId,
 				limit,
 			)
 			.toArray();
-		return rows.reverse().map((row) => ({ role: row.role === "assistant" ? "assistant" : "user", text: row.text }));
+		return rows.reverse().map((row) => {
+			const message: StoredMessage = { role: row.role === "assistant" ? "assistant" : "user", text: row.text };
+			if (row.attachments) message.files = JSON.parse(row.attachments) as FileRef[];
+			return message;
+		});
 	}
 
 	deleteThread(threadId: number): void {

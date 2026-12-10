@@ -1,6 +1,7 @@
-import { intSetting, type Env } from "./env";
+import { DownloadError, downloadFile, loadFiles, MAX_BYTES, MAX_TOTAL_BYTES, mbOf, type FileRef } from "./attachments";
+import { intSetting, webSearchOn, type Env } from "./env";
 import { t, type Lang } from "./i18n";
-import { resolveModel, titleModel } from "./models";
+import { resolveModel, titleModel, transcriptionModel } from "./models";
 import { providerFor } from "./providers";
 import {
 	parseEffort,
@@ -9,9 +10,19 @@ import {
 	type GenerateRequest,
 	type GenerateResult,
 	type Provider,
+	type Source,
 } from "./providers/types";
 import type { UserStore } from "./store";
-import { callTelegram, sendAnswer, sendText, sendTyping, targetOf, type Target, type TgMessage } from "./telegram";
+import {
+	callTelegram,
+	sendAnswer,
+	sendText,
+	sendThinking,
+	sendTyping,
+	targetOf,
+	type Target,
+	type TgMessage,
+} from "./telegram";
 
 /** Everything a handler needs. `sleep` and `now` are injected so tests control time. */
 export interface BotContext {
@@ -23,7 +34,41 @@ export interface BotContext {
 
 const RETRY_DELAYS_MS = [2000, 6000];
 const TYPING_INTERVAL_MS = 4000;
+/** A draft lasts 30 seconds; refreshing it every 20 keeps "Thinking…" on screen during long answers. */
+const THINKING_INTERVAL_MS = 20000;
 const TITLE_MAX_LENGTH = 60;
+
+/** What the user sent: text (or a photo's caption), files, or a voice message. */
+export interface ChatInput {
+	text: string;
+	files: FileRef[];
+	voice?: { fileId: string; mime: string };
+}
+
+/** A web address that is safe inside a Markdown link: http(s) only, no spaces or brackets. Null otherwise. */
+function linkUrl(url: string): string | null {
+	let parsed: URL;
+	try {
+		parsed = new URL(url);
+	} catch {
+		return null;
+	}
+	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+	return parsed.href.replace(/[()\s<>]/g, (char) => `%${char.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`);
+}
+
+/** The answer with a numbered list of the web pages it drew on. */
+export function withSources(text: string, sources: Source[], lang: Lang): string {
+	const lines = sources.flatMap((source) => {
+		const url = linkUrl(source.url);
+		if (!url) return [];
+		const title = source.title.replace(/[\\`*_[\]<>|#\n\r]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || url;
+		return [`[${title}](${url})`];
+	});
+	if (lines.length === 0) return text;
+	const list = lines.map((line, index) => `${index + 1}. ${line}`).join("\n");
+	return `${text}\n\n**${t(lang, "sources")}**\n${list}`;
+}
 
 /** "2026-12-10" for a time in milliseconds, in UTC. */
 export function utcDay(now: number): string {
@@ -40,13 +85,18 @@ export function systemPrompt(now: number, instruction: string | null): string {
 	return parts.join("\n\n");
 }
 
+/** Keeps "typing…" and the "Thinking…" draft on screen while `work` runs. */
 async function withTyping<T>(token: string, target: Target, work: () => Promise<T>): Promise<T> {
-	await sendTyping(token, target);
-	const timer = setInterval(() => void sendTyping(token, target), TYPING_INTERVAL_MS);
+	// Any non-zero id works; the same id within one answer lets Telegram update the draft in place.
+	const draftId = (Date.now() % 2_000_000_000) + 1;
+	await Promise.all([sendTyping(token, target), sendThinking(token, target, draftId)]);
+	const typing = setInterval(() => void sendTyping(token, target), TYPING_INTERVAL_MS);
+	const thinking = setInterval(() => void sendThinking(token, target, draftId), THINKING_INTERVAL_MS);
 	try {
 		return await work();
 	} finally {
-		clearInterval(timer);
+		clearInterval(typing);
+		clearInterval(thinking);
 	}
 }
 
@@ -70,11 +120,11 @@ async function generateWithRetry(
 }
 
 /** Answers one question: daily limit, model, history, provider call, reply, storage, topic title. */
-export async function handleChat(bot: BotContext, message: TgMessage, lang: Lang): Promise<void> {
+export async function handleChat(bot: BotContext, message: TgMessage, lang: Lang, input: ChatInput): Promise<void> {
 	const { env, store } = bot;
 	const token = env.TELEGRAM_BOT_TOKEN;
 	const target = targetOf(message);
-	const question = message.text ?? "";
+	let question = input.text;
 	const now = bot.now();
 	const day = utcDay(now);
 
@@ -95,22 +145,40 @@ export async function handleChat(bot: BotContext, message: TgMessage, lang: Lang
 		await sendText(token, target, t(lang, "model_fallback", { model: model.label }));
 	}
 
+	if (input.voice) {
+		const transcript = await transcribe(bot, target, lang, input.voice);
+		if (transcript === null) return;
+		question = transcript;
+	}
+
 	const historyLimit = Math.max(intSetting(env.HISTORY_MAX_MESSAGES, 40) - 1, 0);
-	const messages: ChatMessage[] = [...store.recentMessages(target.threadId, historyLimit), { role: "user", text: question }];
-	while (messages[0]?.role === "assistant") messages.shift();
+	const stored = [...store.recentMessages(target.threadId, historyLimit), { role: "user" as const, text: question, files: input.files }];
+	while (stored[0]?.role === "assistant") stored.shift();
 
 	let result: GenerateResult;
 	try {
-		result = await withTyping(token, target, () =>
-			generateWithRetry(bot, providerFor(env, model.provider), {
+		result = await withTyping(token, target, async () => {
+			const messages: ChatMessage[] = await loadFiles(token, stored);
+			return generateWithRetry(bot, providerFor(env, model.provider), {
 				model: model.id,
 				system: systemPrompt(now, store.getSetting("instruction")),
 				messages,
 				effort: parseEffort(env.THINKING_EFFORT),
 				refusalFallback: model.refusalFallback,
-			}),
-		);
+				webSearch: webSearchOn(env),
+			});
+		});
 	} catch (error) {
+		if (error instanceof DownloadError) {
+			console.log(JSON.stringify({ event: "download_failed", reason: error.reason }));
+			// Sending the same files again cannot help when together they are over the limit.
+			const notice =
+				error.reason === "total too big"
+					? t(lang, "files_too_big_total", { mb: mbOf(MAX_TOTAL_BYTES) })
+					: t(lang, "file_download_failed");
+			await sendText(token, target, notice);
+			return;
+		}
 		if (!(error instanceof ProviderError)) throw error;
 		console.log(JSON.stringify({ event: "provider_error", kind: error.kind, detail: error.detail, model: model.id }));
 		await sendText(token, target, t(lang, `err_${error.kind}`));
@@ -118,10 +186,10 @@ export async function handleChat(bot: BotContext, message: TgMessage, lang: Lang
 	}
 
 	// Send first, store second: if sending fails the job is retried without leaving a duplicate in the history.
-	await sendAnswer(token, target, result.text);
+	await sendAnswer(token, target, withSources(result.text, result.sources, lang));
 	const isFirstAnswer = store.getConversation(target.threadId)?.titleSet !== true;
 	store.saveConversation(target.threadId, model.id, now);
-	store.addMessage(target.threadId, "user", question, now);
+	store.addMessage(target.threadId, "user", question, now, input.files);
 	store.addMessage(target.threadId, "assistant", result.text, now);
 	store.bumpUsage(day);
 	console.log(
@@ -130,10 +198,48 @@ export async function handleChat(bot: BotContext, message: TgMessage, lang: Lang
 			model: model.id,
 			input_tokens: result.usage.inputTokens,
 			output_tokens: result.usage.outputTokens,
+			files: input.files.length,
+			sources: result.sources.length,
 		}),
 	);
 
-	if (isFirstAnswer && target.threadId !== 0) await nameTopic(bot, target, question, result.text);
+	const topic = question !== "" ? question : input.files.map((file) => file.name).join(", ");
+	if (isFirstAnswer && target.threadId !== 0) await nameTopic(bot, target, topic, result.text);
+}
+
+/** Turns a voice message into text with Gemini and shows it to the user. Null when that failed (the user was told). */
+async function transcribe(
+	bot: BotContext,
+	target: Target,
+	lang: Lang,
+	voice: { fileId: string; mime: string },
+): Promise<string | null> {
+	const token = bot.env.TELEGRAM_BOT_TOKEN;
+	const model = transcriptionModel(bot.env);
+	if (!model) {
+		await sendText(token, target, t(lang, "voice_needs_gemini"));
+		return null;
+	}
+	const provider = providerFor(bot.env, "gemini");
+	try {
+		const transcript = await withTyping(token, target, async () => {
+			const data = await downloadFile(token, voice.fileId, MAX_BYTES.voice);
+			if (!provider.transcribe) throw new ProviderError("unknown", "no transcription");
+			return provider.transcribe(model.id, { mime: voice.mime, data });
+		});
+		await sendText(token, target, t(lang, "voice_heard", { text: transcript }));
+		return transcript;
+	} catch (error) {
+		if (error instanceof DownloadError) {
+			console.log(JSON.stringify({ event: "download_failed", reason: error.reason }));
+			await sendText(token, target, t(lang, "file_download_failed"));
+			return null;
+		}
+		if (!(error instanceof ProviderError)) throw error;
+		console.log(JSON.stringify({ event: "transcribe_failed", kind: error.kind, detail: error.detail }));
+		await sendText(token, target, t(lang, "voice_failed"));
+		return null;
+	}
 }
 
 /** Gives the topic a short title once. Failure is not worth bothering the user about. */

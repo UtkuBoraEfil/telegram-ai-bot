@@ -11,12 +11,41 @@ export interface TgChat {
 	type: string;
 }
 
+export interface TgPhotoSize {
+	file_id: string;
+	width: number;
+	height: number;
+	file_size?: number;
+}
+
+export interface TgDocument {
+	file_id: string;
+	file_name?: string;
+	mime_type?: string;
+	file_size?: number;
+}
+
+export interface TgVoice {
+	file_id: string;
+	duration: number;
+	mime_type?: string;
+	file_size?: number;
+}
+
 export interface TgMessage {
 	message_id: number;
 	chat: TgChat;
 	from?: TgUser;
 	text?: string;
+	/** The text written under a photo or file. */
+	caption?: string;
 	message_thread_id?: number;
+	/** Shared by the messages of one album (several photos or files sent together). */
+	media_group_id?: string;
+	/** The same photo in several sizes, smallest first. */
+	photo?: TgPhotoSize[];
+	document?: TgDocument;
+	voice?: TgVoice;
 }
 
 /** Message fields that carry something a person sent. Anything else without text is a service message. */
@@ -181,6 +210,23 @@ export async function sendTyping(token: string, target: Target): Promise<void> {
 		console.log(
 			JSON.stringify({
 				event: "typing_failed",
+				description: error instanceof TelegramError ? safeDescription(error.description) : "network error",
+			}),
+		);
+	}
+}
+
+/**
+ * Shows Telegram's own "Thinking…" placeholder in the chat: a message draft with empty text. A draft
+ * disappears after 30 seconds unless refreshed, and the real answer replaces it. Cosmetic, never fatal.
+ */
+export async function sendThinking(token: string, target: Target, draftId: number): Promise<void> {
+	try {
+		await callTelegram(token, "sendMessageDraft", { ...address(target), draft_id: draftId, text: "" });
+	} catch (error) {
+		console.log(
+			JSON.stringify({
+				event: "thinking_failed",
 				description: error instanceof TelegramError ? safeDescription(error.description) : "network error",
 			}),
 		);
