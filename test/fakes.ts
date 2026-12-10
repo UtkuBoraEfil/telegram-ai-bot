@@ -32,6 +32,10 @@ export interface Fakes {
 	failTelegram(method: string): void;
 	/** Makes the next `times` Telegram requests fail at network level. */
 	breakTelegram(times: number): void;
+	/** Makes a file downloadable through getFile and the file URL. */
+	addFile(fileId: string, bytes: Uint8Array): void;
+	/** File ids downloaded through the file URL, in order. */
+	downloads(): string[];
 	/** Answers for the next Gemini requests; after that Gemini answers "Cevap". */
 	queueGemini(...replies: Reply[]): void;
 	/** Answers for the next Claude requests; after that Claude answers "Cevap". */
@@ -85,17 +89,25 @@ export function installFakes(): Fakes {
 	const failing = new Set<string>();
 	const geminiQueue: Reply[] = [];
 	const claudeQueue: Reply[] = [];
+	const files = new Map<string, Uint8Array>();
 	let broken = 0;
 	let messageId = 1000;
 
-	const telegramCalls = () => calls.filter((call) => call.url.startsWith("https://api.telegram.org/"));
+	const FILE_URL = "https://api.telegram.org/file/";
+	const telegramCalls = () =>
+		calls.filter((call) => call.url.startsWith("https://api.telegram.org/") && !call.url.startsWith(FILE_URL));
 	const methodOf = (call: Call) => call.url.split("/").pop() ?? "";
 
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 		const request = new Request(input, init);
-		const body = await request.json().catch(() => null);
+		const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 		const call: Call = { url: request.url, headers: request.headers, body };
 		calls.push(call);
+
+		if (request.url.startsWith(FILE_URL)) {
+			const bytes = files.get(request.url.split("/files/").pop() ?? "");
+			return bytes ? new Response(bytes) : new Response("not found", { status: 404 });
+		}
 
 		if (request.url.startsWith("https://api.telegram.org/")) {
 			if (broken > 0) {
@@ -107,6 +119,12 @@ export function installFakes(): Fakes {
 				return Response.json({ ok: false, error_code: 400, description: `${method} rejected` }, { status: 400 });
 			}
 			if (method === "getMe") return Response.json({ ok: true, result: { id: 1, is_bot: true, username: "test_bot" } });
+			if (method === "getFile") {
+				const fileId = String(body?.file_id);
+				return files.has(fileId)
+					? Response.json({ ok: true, result: { file_id: fileId, file_path: `files/${fileId}` } })
+					: Response.json({ ok: false, error_code: 400, description: "Bad Request: invalid file_id" }, { status: 400 });
+			}
 			if (method === "sendMessage" || method === "sendRichMessage") {
 				return Response.json({ ok: true, result: { message_id: messageId++ } });
 			}
@@ -137,6 +155,9 @@ export function installFakes(): Fakes {
 		breakTelegram: (times) => {
 			broken = times;
 		},
+		addFile: (fileId, bytes) => void files.set(fileId, bytes),
+		downloads: () =>
+			calls.filter((call) => call.url.startsWith(FILE_URL)).map((call) => call.url.split("/files/").pop() ?? ""),
 		queueGemini: (...replies) => void geminiQueue.push(...replies),
 		queueClaude: (...replies) => void claudeQueue.push(...replies),
 	};

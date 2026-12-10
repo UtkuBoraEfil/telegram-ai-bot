@@ -11,12 +11,41 @@ export interface TgChat {
 	type: string;
 }
 
+export interface TgPhotoSize {
+	file_id: string;
+	width: number;
+	height: number;
+	file_size?: number;
+}
+
+export interface TgDocument {
+	file_id: string;
+	file_name?: string;
+	mime_type?: string;
+	file_size?: number;
+}
+
+export interface TgVoice {
+	file_id: string;
+	duration: number;
+	mime_type?: string;
+	file_size?: number;
+}
+
 export interface TgMessage {
 	message_id: number;
 	chat: TgChat;
 	from?: TgUser;
 	text?: string;
+	/** The text written under a photo or file. */
+	caption?: string;
 	message_thread_id?: number;
+	/** Shared by the messages of one album (several photos or files sent together). */
+	media_group_id?: string;
+	/** The same photo in several sizes, smallest first. */
+	photo?: TgPhotoSize[];
+	document?: TgDocument;
+	voice?: TgVoice;
 }
 
 /** Message fields that carry something a person sent. Anything else without text is a service message. */
